@@ -1,4 +1,4 @@
-# Mouse Panel 🐹 V1.1.8
+# Mouse Panel 🐹 V1.1.9
 
 ![License](https://img.shields.io/badge/license-MIT-blue.svg) ![Platform](https://img.shields.io/badge/platform-Debian%20%7C%20Ubuntu-green.svg) ![Hysteria](https://img.shields.io/badge/Hysteria-v2.x-orange.svg)
 
@@ -347,6 +347,12 @@ Python 依赖：bcrypt（pyca，面板登录密码哈希，Apache-2.0）、grpci
 ## 更新日志
 
 与 `CHANGELOG.md` 同步维护（内容相同，只记功能层面的变化）。
+
+### V1.1.9 (2026-11-30)
+
+**变更**
+
+- HY2 端口跳跃恢复：两台服务器重新监听 UDP 跳跃区间 20000-40000，HY2 链接带 `mport` 参数、端口取区间首端口；订阅链接同步更新，刷新订阅后生效。V1.1.4 删除跳跃是因为区间从用户网络走不通；现核实云厂商防火墙早已全开（全部协议、全部端口），改回跳跃再测一次。
 
 ### V1.1.8 (2026-11-28)
 
