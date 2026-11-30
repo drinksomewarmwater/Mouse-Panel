@@ -66,6 +66,9 @@
   /* ---- 服务器设置二级弹窗（单个 VPS / 流量预警 / 运行日志）：字段纵向排布 ---- */
   #srv-fields .confirm-modal-field, #alerts-fields .confirm-modal-field, #logs-fields .confirm-modal-field { margin-bottom: 14px; }
   #srv-fields .confirm-modal-field:last-child, #alerts-fields .confirm-modal-field:last-child, #logs-fields .confirm-modal-field:last-child { margin-bottom: 18px; }
+  #srv-fields .confirm-modal-field.checkbox-field { display: flex; align-items: center; gap: 8px; }
+  #srv-fields .confirm-modal-field.checkbox-field label { margin: 0; color: #c7d0db; font-size: 14px; }
+  #srv-fields .confirm-modal-field.checkbox-field input { width: auto; padding: 0; background: none; border: none; }
   #srv-fields label, #alerts-fields label, #logs-fields label { display: block; color: #8b98a5; font-size: 13px; margin: 0 0 6px; }
   #srv-fields input, #alerts-fields input, #logs-fields input { display: block; width: 100%; background: #0b0f14; border: 1px solid #2a3444; border-radius: 8px; color: #e6e6e6; padding: 10px 12px; font-size: 14px; box-sizing: border-box; }
   #srv-fields .hint, #alerts-fields .hint, #logs-fields .hint { margin-bottom: 14px; }
@@ -644,6 +647,7 @@
     <ul class="version-list">
       <li>HY2 端口跳跃恢复：两台服务器重新监听 UDP 跳跃区间 20000-40000，HY2 链接带 mport 参数、端口取区间首端口；订阅链接同步更新，刷新订阅后生效</li>
       <li>V1.1.4 删除跳跃是因为区间从用户网络走不通；现核实云厂商防火墙早已全开（全部协议、全部端口），改回跳跃再测一次</li>
+      <li>服务器设置里加回端口跳跃开关：每台服务器可单独开关；开启则 HY2 链接带 mport 参数（客户端在 UDP 20000–40000 间跳跃），关闭则用固定端口 20000。开关只改链接，服务器本身一直监听跳跃区间</li>
     </ul>
     <div style="margin-bottom:18px;"><a class="version-link" href="https://github.com/drinksomewarmwater/Mouse-Panel" target="_blank" rel="noopener">GitHub 项目：drinksomewarmwater/Mouse-Panel ↗</a></div>
     <div class="confirm-modal-btns">
@@ -669,6 +673,8 @@
     <div id="srv-fields">
       <div class="confirm-modal-field"><label>名字</label><input id="srv-name" type="text" maxlength="32"></div>
       <div class="confirm-modal-field"><label>每月额度（GB，留空 = 不限）</label><input id="srv-quota" type="number" min="1" max="1000000" step="1" placeholder="GB"></div>
+      <div class="confirm-modal-field checkbox-field"><input id="srv-hop" type="checkbox"><label for="srv-hop">端口跳跃</label></div>
+      <div class="hint">开启后该服务器的 HY2 链接带 mport 参数，客户端在 UDP 20000–40000 间跳跃；关闭则用固定端口 20000。开之前须先在云厂商防火墙放行该区间的 UDP。</div>
       <div class="meta" id="srv-info"></div>
     </div>
     <div class="confirm-modal-btns">
@@ -2006,6 +2012,7 @@ function showSrvModal(id, btn) {
   document.getElementById('srv-modal-title').textContent = s.name + ' 设置';
   document.getElementById('srv-name').value = s.name;
   document.getElementById('srv-quota').value = (s.quota_gb == null ? '' : s.quota_gb);
+  document.getElementById('srv-hop').checked = (s.hop !== false && s.hop !== 0);
   document.getElementById('srv-info').textContent = (s.type === 'local' ? '本地' : '远程') + (s.host ? ' · ' + s.host + (s.port ? ':' + s.port : '') : '');
   document.getElementById('srv-del-btn').style.display = (s.type === 'local' ? 'none' : '');
   modalShow(srvModal, srvModalCard, btn);
@@ -2025,7 +2032,7 @@ function saveSrvModal(btn) {
   var name = (document.getElementById('srv-name').value || '').trim();
   if (!name || name.length > 32) { showToast('名字须为 1–32 个字符。', true); return; }
   var quotaRaw = (document.getElementById('srv-quota').value || '').trim();
-  var body = { name: name };
+  var body = { name: name, hop: document.getElementById('srv-hop').checked };
   if (quotaRaw !== '') {
     var q = Number(quotaRaw);
     if (!(q >= 1 && q <= 1000000)) { showToast('每月流量额度须为 1–1000000 GB。', true); return; }
