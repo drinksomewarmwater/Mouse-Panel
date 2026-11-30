@@ -125,7 +125,7 @@ MUSIC_MAX_BYTES = 100 * 1024 * 1024
 DEFAULT_PANEL_NAME = "鼠鼠面板"
 DEFAULT_PLAYLIST = []  # fresh installs start with no music; add via the panel
 DEFAULT_SERVERS = [
-    {"id": "local", "name": "本机", "type": "local"},
+    {"id": "local", "name": "本机", "type": "local", "hop": True},
 ]
 
 
@@ -954,6 +954,23 @@ def local_hy2_obfs_password():
     return m.group(1) if m else ""
 
 
+def local_server_entry():
+    """The servers.json entry for the local server ({} if absent)."""
+    for s in load_servers():
+        if s.get("type") == "local":
+            return s
+    return {}
+
+
+def server_hop_enabled(server):
+    """Whether this server's HY2 links carry mport (port hopping).
+
+    Stored per server in servers.json as "hop". Missing means on: the
+    two live servers already hop, and the panel writes the flag
+    explicitly once the admin touches the switch in server settings."""
+    return bool(server.get("hop", True))
+
+
 def local_hy2_link(username, pw):
     node = load_node()
     domain = to_idna(node["domain"])
@@ -964,10 +981,13 @@ def local_hy2_link(username, pw):
         q = "obfs=salamander&obfs-password=%s&sni=%s" % (
             urllib.parse.quote(obfs, safe=""), domain)
     # Port hopping (V1.1.9): the server listens on the whole HY2_HOP_RANGE,
-    # so the link uses the range's first port and carries mport. hy2_port
-    # in node.json is no longer used for links.
+    # so the link uses the range's first port. The per-server switch
+    # (servers.json "hop", default on) only decides whether the link
+    # carries mport. Off = fixed first port, no mport. hy2_port in
+    # node.json is no longer used for links.
     hop_first = int(HY2_HOP_RANGE.split("-")[0])
-    q += "&mport=%s" % HY2_HOP_RANGE
+    if server_hop_enabled(local_server_entry()):
+        q += "&mport=%s" % HY2_HOP_RANGE
     return ("hysteria2://%s:%s@%s:%d?%s#【推荐】%s-Hy2"
             % (urllib.parse.quote(username, safe=""), pw, domain,
                hop_first, q, name))
@@ -984,15 +1004,17 @@ def local_server_name():
 def remote_hy2_link(server, username, pw):
     d = remote_read(server)
     domain = to_idna(d.get("domain") or server.get("host", ""))
-    # Port hopping (V1.1.9): same as local — first port of HY2_HOP_RANGE
-    # plus mport. The remote hy2_port is no longer used for links.
+    # Port hopping (V1.1.9): same as local — first port of HY2_HOP_RANGE,
+    # plus mport only when this server's hop switch is on. The remote
+    # hy2_port is no longer used for links.
     hop_first = int(HY2_HOP_RANGE.split("-")[0])
     name = server.get("name") or "远程"
     q = "sni=%s" % domain
     if d.get("obfs_enabled") and d.get("obfs_password"):
         obfs = urllib.parse.quote(d["obfs_password"], safe="")
         q = "obfs=salamander&obfs-password=%s&sni=%s" % (obfs, domain)
-    q += "&mport=%s" % HY2_HOP_RANGE
+    if server_hop_enabled(server):
+        q += "&mport=%s" % HY2_HOP_RANGE
     return ("hysteria2://%s:%s@%s:%d?%s#【推荐】%s-Hy2"
             % (urllib.parse.quote(username, safe=""), pw, domain, hop_first, q, name))
 
@@ -3076,6 +3098,10 @@ class Handler(BaseHTTPRequestHandler):
                                 s.pop("quota_gb", None)
                             else:
                                 s["quota_gb"] = quota
+                        # Port hopping switch (V1.1.9): per-server "hop".
+                        # Only acted on when the caller sends it.
+                        if "hop" in body:
+                            s["hop"] = bool(body["hop"])
                         is_local = (s.get("type") == "local")
                         found = True
                 if not found:
