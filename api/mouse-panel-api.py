@@ -56,6 +56,11 @@ NODE_PATH = "/var/lib/mouse-panel/node.json"
 PANEL_SSH_KEY = "/root/.ssh/id_ed25519_panel"
 AGENT_SCRIPT = "/usr/local/bin/remote-agent.py"
 
+# HY2 port hopping (V1.1.9, restored): both servers listen on the whole
+# UDP range; links carry mport and use the range's first port. The range
+# must be open in the cloud firewall (Lightsail: UDP 20000-40000).
+HY2_HOP_RANGE = "20000-40000"
+
 SESSION_DAYS = 30
 LOCK = threading.Lock()
 
@@ -958,14 +963,14 @@ def local_hy2_link(username, pw):
     if obfs:
         q = "obfs=salamander&obfs-password=%s&sni=%s" % (
             urllib.parse.quote(obfs, safe=""), domain)
-    # No silent port fallback: hy2_port comes from the installed node.json
-    # (D1: 10468). A missing key is a broken install, not a 443 default.
-    hy2_port = node.get("hy2_port")
-    if not hy2_port:
-        raise RuntimeError("node.json 缺少 hy2_port，无法生成本地 HY2 链接")
+    # Port hopping (V1.1.9): the server listens on the whole HY2_HOP_RANGE,
+    # so the link uses the range's first port and carries mport. hy2_port
+    # in node.json is no longer used for links.
+    hop_first = int(HY2_HOP_RANGE.split("-")[0])
+    q += "&mport=%s" % HY2_HOP_RANGE
     return ("hysteria2://%s:%s@%s:%d?%s#【推荐】%s-Hy2"
             % (urllib.parse.quote(username, safe=""), pw, domain,
-               hy2_port, q, name))
+               hop_first, q, name))
 
 
 def local_server_name():
@@ -979,22 +984,17 @@ def local_server_name():
 def remote_hy2_link(server, username, pw):
     d = remote_read(server)
     domain = to_idna(d.get("domain") or server.get("host", ""))
-    # No silent 443 fallback: the port comes from the agent's read output
-    # (the remote node's own hy2_port), then servers.json if ever stored
-    # there; if neither has it, fail loudly instead of building a link
-    # to the wrong port.
-    port = d.get("hy2_port") or server.get("hy2_port")
-    if not port:
-        raise RuntimeError(
-            "远程服务器 %s 未上报 hy2_port，无法生成 HY2 链接"
-            % (server.get("id") or server.get("host") or "?"))
+    # Port hopping (V1.1.9): same as local — first port of HY2_HOP_RANGE
+    # plus mport. The remote hy2_port is no longer used for links.
+    hop_first = int(HY2_HOP_RANGE.split("-")[0])
     name = server.get("name") or "远程"
     q = "sni=%s" % domain
     if d.get("obfs_enabled") and d.get("obfs_password"):
         obfs = urllib.parse.quote(d["obfs_password"], safe="")
         q = "obfs=salamander&obfs-password=%s&sni=%s" % (obfs, domain)
+    q += "&mport=%s" % HY2_HOP_RANGE
     return ("hysteria2://%s:%s@%s:%d?%s#【推荐】%s-Hy2"
-            % (urllib.parse.quote(username, safe=""), pw, domain, port, q, name))
+            % (urllib.parse.quote(username, safe=""), pw, domain, hop_first, q, name))
 
 
 def user_vless_link_for(server, d, vuuid, port):
