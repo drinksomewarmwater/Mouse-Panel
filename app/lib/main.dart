@@ -9,6 +9,7 @@ import 'screens/settings_screen.dart';
 import 'screens/user_detail_screen.dart';
 import 'screens/users_screen.dart';
 import 'storage/session_store.dart';
+import 'widgets/slats_background.dart';
 
 void main() {
   runApp(const MousePanelApp());
@@ -31,7 +32,23 @@ class MousePanelApp extends StatelessWidget {
           brightness: Brightness.dark,
         ),
         useMaterial3: true,
+        // Transparent so the animated slats background shows through
+        // every screen (login + all management pages).
+        scaffoldBackgroundColor: Colors.transparent,
+        appBarTheme: const AppBarTheme(
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+        ),
       ),
+      // The app matches the web panel: dark, with the animated
+      // MicroSlats background behind every page.
+      themeMode: ThemeMode.dark,
+      // SlatsBackground wraps the whole navigator, so the login page,
+      // the dashboard and every pushed route share one continuous
+      // animated background.
+      builder: (context, child) =>
+          SlatsBackground(child: child ?? const SizedBox.shrink()),
       home: const RootScreen(),
     );
   }
