@@ -292,8 +292,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const ListTile(
             title: Text('关于'),
             subtitle: Text(
-              '鼠鼠面板 App V1.0\n'
-              '配合 Mouse Panel 使用，登录任意部署了鼠鼠面板的服务器。',
+              '鼠鼠面板 App V1.1\n'
+              '配合鼠鼠面板使用，登录任意部署了鼠鼠面板的服务器。',
             ),
           ),
           ListTile(
