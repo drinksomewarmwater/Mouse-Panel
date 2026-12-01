@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import 'doh_client.dart';
 import 'models.dart';
 import 'punycode.dart';
 
@@ -29,8 +30,13 @@ class PanelApi {
   final http.Client _client;
   String? _cookie;
 
+  /// Default client is [DohFallbackClient]: the normal system-DNS path
+  /// first, with a DNS-over-HTTPS fallback when the phone's system DNS
+  /// cannot resolve the panel domain (blocked free domain / carrier
+  /// DNS) while the browser on the same phone works. A test client can
+  /// still be injected.
   PanelApi(this.baseUrl, {http.Client? client})
-      : _client = client ?? http.Client();
+      : _client = client ?? DohFallbackClient();
 
   /// Normalized base URL without a trailing slash. A non-ASCII
   /// hostname (e.g. a Chinese panel domain saved before the IDN fix)
