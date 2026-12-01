@@ -21,3 +21,6 @@ id_ed25519*
 __pycache__/
 *.pyc
 .DS_Store
+
+# Flutter build output (generated, never commit)
+app/build/
