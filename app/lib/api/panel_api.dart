@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import 'models.dart';
+import 'punycode.dart';
 
 /// Thrown when the panel answers with an error status or an error body.
 class PanelException implements Exception {
@@ -31,12 +32,10 @@ class PanelApi {
   PanelApi(this.baseUrl, {http.Client? client})
       : _client = client ?? http.Client();
 
-  /// Normalized base URL without a trailing slash.
-  String get origin {
-    var u = baseUrl.trim();
-    if (u.endsWith('/')) u = u.substring(0, u.length - 1);
-    return u;
-  }
+  /// Normalized base URL without a trailing slash. A non-ASCII
+  /// hostname (e.g. a Chinese panel domain saved before the IDN fix)
+  /// is converted to punycode here, so restored sessions keep working.
+  String get origin => normalizePanelUrl(baseUrl);
 
   /// Restore a previously saved session cookie (from secure storage).
   void restoreCookie(String? cookie) {
