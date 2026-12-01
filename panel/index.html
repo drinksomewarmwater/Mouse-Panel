@@ -133,6 +133,15 @@
   /* range 滑杆不吃上面那套文本框样式：去掉内边距和边框，轨道才能顶到两端 */
   .field input[type="range"] { background: transparent; border: none; padding: 0; height: 24px; }
   .login-card button { width: 100%; margin-top: 18px; }
+  /* App 下载入口（登录页底部）：面板地址取自 window.location，永不写死 */
+  .app-download { margin-top: 20px; padding-top: 16px; border-top: 1px solid rgba(42, 52, 68, 0.8); }
+  .app-download h3 { font-size: 14px; margin: 0 0 8px; }
+  .app-origin { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
+  .app-origin code { flex: 1; min-width: 0; overflow-wrap: anywhere; background: #0b0f14; border: 1px solid #2a3444; border-radius: 8px; padding: 8px 10px; font-size: 13px; color: #a5d6ff; }
+  .login-card .app-origin button { width: auto; margin-top: 0; white-space: nowrap; flex-shrink: 0; }
+  .app-download .apk-btn { display: block; text-align: center; background: #1d9bf0; color: #fff; border-radius: 8px; padding: 10px 12px; font-size: 14px; text-decoration: none; margin-top: 4px; transition: transform .18s ease, opacity .18s ease; }
+  .app-download .apk-btn:hover { transform: scale(1.03); }
+  .app-download .apk-btn:active { transform: scale(0.97); opacity: .8; }
   .login-err { color: #f87171; font-size: 13px; margin-top: 10px; min-height: 18px; }
   .navrow { display: flex; gap: 10px; align-items: center; margin-bottom: 16px; flex-wrap: wrap; }
   .navrow .switcher { margin-bottom: 0; flex: 1; max-width: 340px; }
@@ -297,6 +306,16 @@
       <div class="login-err" id="admin-setup-err"></div>
       <button type="submit" id="admin-setup-btn">创建管理员并进入</button>
     </form>
+    <div class="app-download">
+      <h3>手机 App</h3>
+      <div class="meta">不想开浏览器？装 App，用下面的面板地址登录。</div>
+      <div class="app-origin">
+        <code data-panel-origin></code>
+        <button type="button" class="ghost small" id="copy-origin-btn">复制地址</button>
+      </div>
+      <a class="apk-btn" data-apk-link href="https://github.com/drinksomewarmwater/Mouse-Panel/releases/latest" target="_blank" rel="noopener">下载 Android App（APK）</a>
+      <div class="meta" style="margin-top:8px; margin-bottom:0;">在 App 登录页填上面的面板地址、用户名和密码。</div>
+    </div>
   </div>
 </div>
 
@@ -648,8 +667,10 @@
       <li>原生 App（鼠鼠面板 App V1.0，Flutter，iOS / Android）：登录页输入任意面板地址、用户名和密码即可管理，不用再开浏览器；一个 App 能管任何部署了鼠鼠面板的服务器</li>
       <li>App 功能：仪表盘（每台服务器的流量卡、服务状态、证书到期）、节点链接（一键复制、轮换凭证）、用户管理（添加用户、改上限/到期时间/启停/密码/改名、单用户轮换凭证、复制订阅链接、删除用户）、普通用户自助（自己的用量、节点链接、订阅链接）</li>
       <li>App 从 GitHub Release 下载（APK / AAB / 调试 APK + SHA256SUMS），不用自己编译；App 自身版本号 1.0，与项目版本分开</li>
+      <li>面板加了 App 下载入口：登录页显示本面板地址（一键复制）与 Android APK 下载按钮，APK 链接自动取最新 Release；已登录时在版本弹窗里也能下载</li>
     </ul>
     <div style="margin-bottom:18px;"><a class="version-link" href="https://github.com/drinksomewarmwater/Mouse-Panel" target="_blank" rel="noopener">GitHub 项目：drinksomewarmwater/Mouse-Panel ↗</a></div>
+    <div style="margin-bottom:18px;"><a class="version-link" data-apk-link href="https://github.com/drinksomewarmwater/Mouse-Panel/releases/latest" target="_blank" rel="noopener">下载 Android App（APK）↗</a></div>
     <div class="confirm-modal-btns">
       <button id="version-modal-close">关闭</button>
     </div>
@@ -1546,6 +1567,53 @@ versionModal.addEventListener('click', function (e) { if (e.target === versionMo
 document.getElementById('version-modal-close').addEventListener('click', hideVersionModal);
 document.getElementById('version-btn').addEventListener('click', function () { showVersionModal(this); });
 document.getElementById('version-btn').textContent = '版本 ' + PANEL_VERSION;
+
+/* ---- App 下载入口：面板地址 + APK 链接（地址取自 window.location，永不写死） ---- */
+(function initAppDownload(){
+  var FALLBACK_URL = 'https://github.com/drinksomewarmwater/Mouse-Panel/releases/latest';
+  var API_URL = 'https://api.github.com/repos/drinksomewarmwater/Mouse-Panel/releases/latest';
+
+  /* 面板自己的地址：当前打开的面板地址，就是 App 登录页要填的地址。 */
+  var origin = window.location.origin;
+  var originEls = document.querySelectorAll('[data-panel-origin]');
+  for (var i = 0; i < originEls.length; i++) originEls[i].textContent = origin;
+
+  /* 复制地址按钮。 */
+  var copyBtn = document.getElementById('copy-origin-btn');
+  if (copyBtn) {
+    copyBtn.addEventListener('click', function(){
+      var done = function(){ copyBtn.textContent = '已复制'; setTimeout(function(){ copyBtn.textContent = '复制地址'; }, 1500); };
+      var fallbackCopy = function(){
+        var ta = document.createElement('textarea');
+        ta.value = origin; document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); done(); } catch(e){}
+        document.body.removeChild(ta);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(origin).then(done, fallbackCopy);
+      } else { fallbackCopy(); }
+    });
+  }
+
+  /* APK 直链：取最新 Release 里非调试版的 .apk；失败则保持默认的 Release 页链接。 */
+  fetch(API_URL).then(function(r){ if(!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(function(rel){
+    var assets = rel.assets || [];
+    var apk = null;
+    for (var k = 0; k < assets.length; k++) {
+      var name = assets[k].name || '';
+      if (/\.apk$/i.test(name) && name.indexOf('debug') === -1) { apk = assets[k]; break; }
+    }
+    if (!apk) {
+      for (var m = 0; m < assets.length; m++) {
+        if (/\.apk$/i.test(assets[m].name || '')) { apk = assets[m]; break; }
+      }
+    }
+    if (apk && apk.browser_download_url) {
+      var links = document.querySelectorAll('[data-apk-link]');
+      for (var j = 0; j < links.length; j++) links[j].href = apk.browser_download_url;
+    }
+  }).catch(function(){ /* 保持默认链接 */ });
+})();
 
 /* In-flight uploads, shown as progress rows in the playlist so the user
    can see each file is actually uploading and how far along it is. */
