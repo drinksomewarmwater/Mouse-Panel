@@ -39,7 +39,7 @@ class PanelConfig {
   const PanelConfig({required this.panelName});
 
   factory PanelConfig.fromJson(Map<String, dynamic> j) =>
-      PanelConfig(panelName: (j['panel_name'] ?? 'Mouse Panel') as String);
+      PanelConfig(panelName: (j['panel_name'] ?? '鼠鼠面板') as String);
 }
 
 /// One server entry from GET /api/servers.
