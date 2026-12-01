@@ -1,4 +1,4 @@
-# Mouse Panel 🐹 V1.2.0
+# Mouse Panel 🐹 V1.2.1
 
 ![License](https://img.shields.io/badge/license-MIT-blue.svg) ![Platform](https://img.shields.io/badge/platform-Debian%20%7C%20Ubuntu-green.svg) ![Hysteria](https://img.shields.io/badge/Hysteria-v2.x-orange.svg)
 
@@ -20,7 +20,7 @@
 
 ## 功能
 
-- **原生 App（V1.2.0 新增）**：鼠鼠面板 App（Flutter，iOS / Android，App 自身版本 V1.0），登录页输入任意面板地址、用户名和密码即可管理，一个 App 能管任何部署了鼠鼠面板的服务器；功能见 `app/README.md`，安装包在 GitHub Release 里下载。
+- **原生 App（V1.2.0 新增）**：鼠鼠面板 App（Flutter，iOS / Android，App 自身版本 1.1），登录页输入任意面板地址、用户名和密码即可管理，一个 App 能管任何部署了鼠鼠面板的服务器；功能见 `app/README.md`，安装包在 GitHub Release 里下载。
 - **节点链接与二维码**：VLESS（Reality）与 Hysteria 2 各一张卡片，一键复制链接（蓝色），点按钮弹出二维码（蓝色）；轮换凭证是较小的红色按钮。手机扫码导入客户端。
 - **流量与证书**：本月合计 / 今日使用（vnstat 统计，每天北京时间 00:00 切换），节点证书与面板证书的到期时间，sing-box / Hysteria 2 的运行状态；数据每 5 分钟刷新。
 - **凭证轮换**：点「轮换凭证」，旧链接立刻失效，只生成新链接。节点卡片上的轮换只换管理员自己的凭证；每个普通用户在「修改权限 → 轮换凭证」里单独轮换，只换该用户的 HY2 密码与 VLESS UUID，登录密码不变。轮换 VLESS 只换管理员自己的 UUID，不动普通用户的 VLESS。
@@ -348,6 +348,17 @@ Python 依赖：bcrypt（pyca，面板登录密码哈希，Apache-2.0）、grpci
 ## 更新日志
 
 与 `CHANGELOG.md` 同步维护（内容相同，只记功能层面的变化）。
+
+### V1.2.1 (2026-12-02)
+
+**修复**
+
+- App 登录修复：中文（IDN）面板域名现在能登录了——App 会把中文域名转成 punycode 再请求，中文域名和 punycode 两种写法都能登；之前中文域名会被错误地百分号编码，导致 DNS 解析失败（浏览器能打开、App 登不上）。
+
+**新增**
+
+- App 图标换成透明底仓鼠（全身，带脚），与用户发的仓鼠形象一致；App 自身版本升到 1.1。
+- App 全站加上 MicroSlats 动画背景（与网页面板同款）：深蓝小圆角板条在黑色背景上缓慢波动，手指划过处板条会倾斜、变大并泛出浅色光晕；登录页与全部管理页都有，App 改为深色模式以匹配网页面板。
 
 ### V1.2.0 (2026-12-01)
 
