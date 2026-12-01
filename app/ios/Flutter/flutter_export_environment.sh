@@ -1,8 +1,8 @@
 #!/bin/sh
 # This is a generated file; do not edit or check into version control.
 export "FLUTTER_ROOT=/home/hatch/workspace/flutter"
-export "FLUTTER_APPLICATION_PATH=/tmp/mouse_panel_tpl"
-export "FLUTTER_FRAMEWORK_SWIFT_PACKAGE_PATH=/tmp/mouse_panel_tpl/ios/Flutter/ephemeral/Packages/.packages/FlutterFramework"
+export "FLUTTER_APPLICATION_PATH=/home/hatch/workspace/Mouse-Panel/app"
+export "FLUTTER_FRAMEWORK_SWIFT_PACKAGE_PATH=/home/hatch/workspace/Mouse-Panel/app/ios/Flutter/ephemeral/Packages/.packages/FlutterFramework"
 export "COCOAPODS_PARALLEL_CODE_SIGN=true"
 export "FLUTTER_TARGET=lib/main.dart"
 export "FLUTTER_BUILD_DIR=build"
