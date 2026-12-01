@@ -28,6 +28,10 @@ dev_dependencies:
 flutter:
   uses-material-design: true
 
+  # Bundled images (login page logo uses the hamster mascot).
+  assets:
+    - assets/icon/app-icon-1024.png
+
 # App launcher icon: hamster mascot (1024x1024 source).
 # Regenerate after changing the source: dart run flutter_launcher_icons
 flutter_launcher_icons:
