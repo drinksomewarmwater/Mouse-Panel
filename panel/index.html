@@ -643,11 +643,11 @@
 
 <div class="confirm-modal" id="version-modal">
   <div class="confirm-modal-card" id="version-modal-card" style="width:440px;">
-    <div class="confirm-modal-title" id="version-modal-title">V1.1.9 更新日志</div>
+    <div class="confirm-modal-title" id="version-modal-title">V1.2.0 更新日志</div>
     <ul class="version-list">
-      <li>HY2 端口跳跃恢复：两台服务器重新监听 UDP 跳跃区间 20000-40000，HY2 链接带 mport 参数、端口取区间首端口；订阅链接同步更新，刷新订阅后生效</li>
-      <li>V1.1.4 删除跳跃是因为区间从用户网络走不通；现核实云厂商防火墙早已全开（全部协议、全部端口），改回跳跃再测一次</li>
-      <li>服务器设置里加回端口跳跃开关：每台服务器可单独开关；开启则 HY2 链接带 mport 参数（客户端在 UDP 20000–40000 间跳跃），关闭则用固定端口 20000。开关只改链接，服务器本身一直监听跳跃区间</li>
+      <li>原生 App（鼠鼠面板 App V1.0，Flutter，iOS / Android）：登录页输入任意面板地址、用户名和密码即可管理，不用再开浏览器；一个 App 能管任何部署了鼠鼠面板的服务器</li>
+      <li>App 功能：仪表盘（每台服务器的流量卡、服务状态、证书到期）、节点链接（一键复制、轮换凭证）、用户管理（添加用户、改上限/到期时间/启停/密码/改名、单用户轮换凭证、复制订阅链接、删除用户）、普通用户自助（自己的用量、节点链接、订阅链接）</li>
+      <li>App 从 GitHub Release 下载（APK / AAB / 调试 APK + SHA256SUMS），不用自己编译；App 自身版本号 1.0，与项目版本分开</li>
     </ul>
     <div style="margin-bottom:18px;"><a class="version-link" href="https://github.com/drinksomewarmwater/Mouse-Panel" target="_blank" rel="noopener">GitHub 项目：drinksomewarmwater/Mouse-Panel ↗</a></div>
     <div class="confirm-modal-btns">
@@ -761,7 +761,7 @@
 <script>
 var LINKS = null;
 var LINKS1 = null;
-var PANEL_VERSION = "V1.1.9"; // 面板版本号：页脚与更新日志弹窗共用。一天只用一个版本号：同一天的多次更新都用当天第一次更新的号（补丁号由助手延续；中间数 V1.2.0 与大版本 V2.0.0 由用户另外说明）
+var PANEL_VERSION = "V1.2.0"; // 面板版本号：页脚与更新日志弹窗共用。一天只用一个版本号：同一天的多次更新都用当天第一次更新的号（补丁号由助手延续；中间数 V1.2.0 与大版本 V2.0.0 由用户另外说明）
 
 /* ---- background music: playlist with fade in / fade out ----
    Volume moves toward its target in small steps (0.05 per 100ms tick),
