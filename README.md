@@ -1,4 +1,4 @@
-# Mouse Panel 🐹 V1.1.9
+# Mouse Panel 🐹 V1.2.0
 
 ![License](https://img.shields.io/badge/license-MIT-blue.svg) ![Platform](https://img.shields.io/badge/platform-Debian%20%7C%20Ubuntu-green.svg) ![Hysteria](https://img.shields.io/badge/Hysteria-v2.x-orange.svg)
 
@@ -20,6 +20,7 @@
 
 ## 功能
 
+- **原生 App（V1.2.0 新增）**：鼠鼠面板 App（Flutter，iOS / Android，App 自身版本 V1.0），登录页输入任意面板地址、用户名和密码即可管理，一个 App 能管任何部署了鼠鼠面板的服务器；功能见 `app/README.md`，安装包在 GitHub Release 里下载。
 - **节点链接与二维码**：VLESS（Reality）与 Hysteria 2 各一张卡片，一键复制链接（蓝色），点按钮弹出二维码（蓝色）；轮换凭证是较小的红色按钮。手机扫码导入客户端。
 - **流量与证书**：本月合计 / 今日使用（vnstat 统计，每天北京时间 00:00 切换），节点证书与面板证书的到期时间，sing-box / Hysteria 2 的运行状态；数据每 5 分钟刷新。
 - **凭证轮换**：点「轮换凭证」，旧链接立刻失效，只生成新链接。节点卡片上的轮换只换管理员自己的凭证；每个普通用户在「修改权限 → 轮换凭证」里单独轮换，只换该用户的 HY2 密码与 VLESS UUID，登录密码不变。轮换 VLESS 只换管理员自己的 UUID，不动普通用户的 VLESS。
@@ -347,6 +348,12 @@ Python 依赖：bcrypt（pyca，面板登录密码哈希，Apache-2.0）、grpci
 ## 更新日志
 
 与 `CHANGELOG.md` 同步维护（内容相同，只记功能层面的变化）。
+
+### V1.2.0 (2026-12-01)
+
+**新增**
+
+- 原生 App（鼠鼠面板 App V1.0，Flutter，iOS / Android）：登录页输入任意面板地址、用户名和密码即可管理，不用再开浏览器；一个 App 能管任何部署了鼠鼠面板的服务器。功能：仪表盘（每台服务器的流量卡、服务状态、证书到期）、节点链接（一键复制、轮换凭证）、用户管理（添加用户、改上限/到期时间/启停/密码/改名、单用户轮换凭证、复制订阅链接、删除用户）、普通用户自助（自己的用量、节点链接、订阅链接）。App 从 GitHub Release 下载（APK / AAB / 调试 APK + SHA256SUMS），不用自己编译。App 自身版本号 1.0，与项目版本分开。
 
 ### V1.1.9 (2026-11-30)
 
