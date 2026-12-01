@@ -103,7 +103,12 @@ class _LoginScreenState extends State<LoginScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Icon(Icons.hub, size: 64),
+                // Login logo: the hamster mascot (transparent PNG).
+                Image.asset(
+                  'assets/icon/app-icon-1024.png',
+                  width: 112,
+                  height: 112,
+                ),
                 const SizedBox(height: 16),
                 const Text(
                   '登录你的面板',
