@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../api/models.dart';
 import '../api/panel_api.dart';
+import '../api/punycode.dart';
 import '../storage/session_store.dart';
 
 /// Login screen: panel URL + username + password.
@@ -55,18 +56,12 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   /// Normalize what the user typed into a base URL: add https:// when
-  /// no scheme is given, strip a trailing slash. The panel is normally
-  /// served over HTTPS by Caddy; http:// is allowed for LAN installs.
-  String _normalizeUrl(String raw) {
-    var u = raw.trim();
-    if (!u.startsWith('http://') && !u.startsWith('https://')) {
-      u = 'https://$u';
-    }
-    while (u.endsWith('/')) {
-      u = u.substring(0, u.length - 1);
-    }
-    return u;
-  }
+  /// no scheme is given, strip a trailing slash, and convert a
+  /// non-ASCII (e.g. Chinese) hostname to punycode — Dart's Uri.parse
+  /// percent-encodes such hosts instead, which makes DNS lookup fail.
+  /// The panel is normally served over HTTPS by Caddy; http:// is
+  /// allowed for LAN installs.
+  String _normalizeUrl(String raw) => normalizePanelUrl(raw);
 
   Future<void> _login() async {
     if (!_formKey.currentState!.validate()) return;
