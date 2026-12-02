@@ -75,6 +75,26 @@ class _ChinaBlockingClient extends http.BaseClient {
   }
 }
 
+/// Inner client simulating a phone whose system DNS resolves
+/// NOTHING at all — not the panel host, not even the DoH server
+/// hostnames (dns.alidns.com, doh.pub, dns.google,
+/// cloudflare-dns.com). This is the chicken-and-egg case: a DoH
+/// query made through the normal client dies before it starts,
+/// because it needs DNS to reach the DoH server. The only way to
+/// resolve is the raw direct-IP DoH path (raw socket to the
+/// resolver IP, SNI = resolver hostname, no DNS involved).
+class _TotalDnsFailureClient extends http.BaseClient {
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) {
+    throw http.ClientException(
+      "ClientException with SocketException: Failed host lookup: "
+      "'${request.url.host}' (OS Error: No address associated with "
+      "hostname, errno = 7)",
+      request.url,
+    );
+  }
+}
+
 void main() {
   group('DohFallbackClient', () {
     test('normal path still works (no fallback when DNS is fine)',
@@ -160,6 +180,37 @@ void main() {
       final res = await client
           .get(Uri.parse('https://$_panelHostCn:$_panelPort/api/setup-state'))
           .timeout(const Duration(seconds: 60));
+      expect(res.statusCode, 200);
+      final body = jsonDecode(res.body) as Map<String, dynamic>;
+      expect(body.containsKey('needs_setup'), isTrue);
+    }, timeout: const Timeout(Duration(minutes: 2)));
+
+    test(
+        'fallback resolves via direct-IP DoH when system DNS '
+        'resolves NOTHING (chicken-and-egg)', () async {
+      // The user's phone, worst case: the system DNS cannot
+      // resolve the panel host AND cannot resolve dns.alidns.com
+      // either, so every DoH JSON query through the normal client
+      // fails before it starts. The raw direct-IP path (socket to
+      // 223.5.5.5, SNI dns.alidns.com) must still resolve the
+      // panel host and fetch the real panel.
+      final client = DohFallbackClient(_TotalDnsFailureClient());
+      final res = await client
+          .get(Uri.parse('https://$_panelHost:$_panelPort/api/setup-state'))
+          .timeout(const Duration(seconds: 90));
+      expect(res.statusCode, 200);
+      final body = jsonDecode(res.body) as Map<String, dynamic>;
+      expect(body.containsKey('needs_setup'), isTrue);
+    }, timeout: const Timeout(Duration(minutes: 2)));
+
+    test(
+        'chicken-and-egg case works for the Chinese domain too',
+        () async {
+      final client = DohFallbackClient(_TotalDnsFailureClient());
+      final res = await client
+          .get(Uri.parse(
+              'https://$_panelHostCn:$_panelPort/api/setup-state'))
+          .timeout(const Duration(seconds: 90));
       expect(res.statusCode, 200);
       final body = jsonDecode(res.body) as Map<String, dynamic>;
       expect(body.containsKey('needs_setup'), isTrue);
