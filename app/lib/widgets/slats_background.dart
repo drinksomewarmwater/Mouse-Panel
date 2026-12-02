@@ -3,37 +3,44 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
+import 'fluid_sim.dart';
+
 /// Animated "MicroSlats" background — a faithful port of the web
 /// panel's React Bits effect (canvas #bg-slats in panel/index.html,
 /// https://reactbits.dev/backgrounds/micro-slats, shaders copied
-/// verbatim from MicroSlats.jsx).
+/// verbatim from MicroSlats.jsx, fluid pipeline ported from the
+/// panel's vanilla-WebGL2 code).
 ///
 /// A wall of tiny slats in dark blue #202160 on black #000000 that
-/// becomes a rolling sea in perspective, with glinting crests. The
-/// field math below is the web panel's `fieldFragment` shader ported
-/// line by line (same constants, same formulas), so the app background
-/// looks exactly like the panel's:
+/// becomes a rolling sea in perspective, with glinting crests. Two
+/// parts, both ported line by line from the panel:
 ///
-/// - slat 5x15, gap 3, roundness 0.75 (CSS/logical px — the `scale`
-///   1.5 in the settings scales the WAVE pattern, not the slats; an
-///   earlier hand-made version wrongly drew 7.5x22.5 slats, 1.5x too
-///   big).
-/// - perspective 0.35 + fog 0.25: slats near the top are smaller in
-///   the wave field and dimmer; light = level^1.25 * haze.
-/// - four overlapping sine waves (direction 250°, chop 0.55) plus a
-///   slow meander, travelling at speed 0.3 — the organic swell, not a
-///   single stripe.
-/// - glint 0.15 on the wave crests; each slat's alpha IS its light
-///   (dim slats fade into the black), and its height swells with the
-///   wave level (span).
-/// - 2.6s intro: a bright sweep wipes from the top down
-///   (easeInOutCubic).
-/// - pointer: a finger drag paints "ink" into a trail (cursorSize 40,
-///   cursorStrength 0.45, trail 1.4); slats near the trail brighten
-///   and swell (glow) and the wave is pushed aside (flow). The web
-///   version runs a real fluid sim; here the ink trail + velocity
-///   trail approximate it with the same falloff, strengths and decay.
-///   `lean` is 0 in the panel settings, so slats never tilt.
+/// 1. The field math is the web panel's `fieldFragment` shader
+///    (same constants, same formulas):
+///    - slat 5x15, gap 3, roundness 0.75 (CSS/logical px — the
+///      `scale` 1.5 in the settings scales the WAVE pattern, not the
+///      slats).
+///    - perspective 0.35 + fog 0.25: slats near the top are smaller
+///      in the wave field and dimmer; light = level^1.25 * haze.
+///    - four overlapping sine waves (direction 250°, chop 0.55)
+///      plus a slow meander, travelling at speed 0.3.
+///    - glint 0.15 on the wave crests; each slat's alpha IS its
+///      light (dim slats fade into the black), and its height swells
+///      with the wave level (span).
+///    - 2.6s intro: a bright sweep wipes from the top down
+///      (easeInOutCubic).
+///    - `lean` is 0 in the panel settings, so slats never tilt.
+///
+/// 2. The interaction is the panel's real fluid simulation
+///    ([FluidSim]): a velocity + ink field on a 96-cell grid. A
+///    finger drag paints velocity + ink (splat force 6900, ink 0.13
+///    per move); a tap fires a splash — three jets at 120° that spin
+///    the fluid outward (push = SPLAT_FORCE * 0.08, ink 0.75) plus a
+///    0.45 ink splat at the centre — and the pressure solve + advection
+///    (16 Jacobi iterations, fade 1/trail) carry the disturbance
+///    across the slats for up to 7s. That is the panel's "水花"
+///    (water splash): slats near the splash brighten, swell and are
+///    pushed aside by the flow, then settle back.
 ///
 /// Wrap the whole app in [SlatsBackground]; it paints behind [child]
 /// and observes pointer events without absorbing them, so scrolling,
@@ -49,48 +56,65 @@ class SlatsBackground extends StatefulWidget {
   State<SlatsBackground> createState() => _SlatsBackgroundState();
 }
 
-/// One animation frame's worth of background state (public so tests can render the painter directly).
-/// [ValueNotifier] so the [CustomPaint] repaints without rebuilding
-/// the widget tree.
+/// One animation frame's worth of background state (public so tests
+/// can render the painter directly). [ValueNotifier] so the
+/// [CustomPaint] repaints without rebuilding the widget tree.
+/// [fluid] is the live fluid simulation, or null when it is quiet
+/// (no pointer interaction in the last 7s) — the painter then skips
+/// the fluid sampling entirely.
 class SlatsFrame {
   final double time;
   final double intro;
-  final List<TrailSample> trail;
+  final FluidSim? fluid;
 
   const SlatsFrame({
     required this.time,
     required this.intro,
-    required this.trail,
+    this.fluid,
   });
 }
 
-/// One pointer-trail sample: where the finger was, how fast it moved,
-/// and how strong the ink splat was (0.13 per move, 0.45 on tap-down).
-class TrailSample {
-  final Offset pos;
-  final Offset velocity; // logical px per second.
-  final double strength;
-  final double age; // seconds since the sample was taken.
+/// One queued pointer splat, exactly like the panel's `splats` array:
+/// [u]/[v] is the UV point, [du]/[dv] the pointer velocity (screen
+/// heights per event), [turn] is null for a drag splat or the splash
+/// angle (radians) for a tap.
+class _Splat {
+  final double u;
+  final double v;
+  final double du;
+  final double dv;
+  final double? turn;
 
-  const TrailSample(this.pos, this.velocity, this.strength, this.age);
+  const _Splat(this.u, this.v, this.du, this.dv, this.turn);
 }
 
 class _SlatsBackgroundState extends State<SlatsBackground>
     with SingleTickerProviderStateMixin {
   late final Ticker _ticker;
   final ValueNotifier<SlatsFrame> _frame = ValueNotifier<SlatsFrame>(
-    const SlatsFrame(time: 0, intro: 0, trail: []),
+    const SlatsFrame(time: 0, intro: 0),
   );
   Duration _lastElapsed = Duration.zero;
   double _time = 0;
+  double _elapsed = 0;
   double _introClock = 0;
   int _frameCount = 0;
+  double _pendingFluidDt = 0;
 
-  // Pointer trail (newest last). Pruned each frame (older than 4s).
-  final List<TrailSample> _trail = [];
-  Offset? _lastPointerPos;
-  Duration? _lastPointerTime;
-  Duration? _lastSampleTime;
+  // Fluid simulation (built once the layout size is known).
+  FluidSim? _fluid;
+  double? _fluidAspect;
+  Size? _size;
+
+  // Pointer splats queued since the last frame (panel: `splats`).
+  final List<_Splat> _splats = [];
+  double _splashTurn = 0;
+  double _fluidUntil = -1;
+  bool _fluidDirty = false;
+
+  // Pointer tracking (panel: `pointer`).
+  Offset? _pointerPos;
+  bool _pointerTracked = false;
 
   @override
   void initState() {
@@ -110,24 +134,50 @@ class _SlatsBackgroundState extends State<SlatsBackground>
     final dt = (elapsed - _lastElapsed).inMilliseconds / 1000.0;
     _lastElapsed = elapsed;
     if (dt <= 0) return;
+    _elapsed += dt;
+    _pendingFluidDt += dt;
     // Web: time += dt * speed (0.3); introClock += dt / 2.6s.
     _time += dt * SlatsPainter.speed;
     _introClock = (_introClock + dt / SlatsPainter.introDuration)
         .clamp(0.0, 1.0);
-    // Age + prune the trail.
-    for (var i = 0; i < _trail.length; i++) {
-      final s = _trail[i];
-      _trail[i] = TrailSample(
-        s.pos,
-        s.velocity,
-        s.strength,
-        s.age + dt,
-      );
+
+    // (Re)build the fluid grid when the layout aspect changes.
+    final size = _size;
+    if (size != null && size.width > 0 && size.height > 0) {
+      final aspect = size.width / size.height;
+      if (_fluid == null || _fluidAspect != aspect) {
+        _fluid = FluidSim.forSize(size.width, size.height);
+        _fluidAspect = aspect;
+        _fluidDirty = false;
+        _splats.clear();
+      }
     }
-    _trail.removeWhere((s) => s.age > 4.0);
+
     // ~30fps is plenty for this slow wave; skip every other vsync.
     _frameCount++;
     if (_frameCount % 2 != 0) return;
+
+    final fluid = _fluid;
+    if (fluid != null && _splats.isNotEmpty) {
+      _applySplats(fluid, size);
+      _splats.clear();
+      _fluidDirty = true;
+    }
+    final fluidActive = fluid != null && _elapsed < _fluidUntil;
+    if (fluid != null) {
+      if (fluidActive) {
+        // Panel clamps the fluid dt to [1/240, 1/30].
+        final stepDt = _pendingFluidDt < 1 / 240
+            ? 1 / 240
+            : (_pendingFluidDt > 1 / 30 ? 1 / 30 : _pendingFluidDt);
+        fluid.step(stepDt);
+      } else if (_fluidDirty) {
+        fluid.clear();
+        _fluidDirty = false;
+      }
+    }
+    _pendingFluidDt = 0;
+
     final t = _introClock;
     final intro = t < 0.5
         ? 4 * t * t * t
@@ -135,73 +185,124 @@ class _SlatsBackgroundState extends State<SlatsBackground>
     _frame.value = SlatsFrame(
       time: _time,
       intro: intro,
-      trail: List<TrailSample>.unmodifiable(_trail),
+      fluid: fluidActive ? fluid : null,
     );
   }
 
-  void _addSample(Offset pos, Duration when, double strength) {
-    Offset velocity = Offset.zero;
-    if (_lastPointerPos != null && _lastPointerTime != null) {
-      final dt = (when - _lastPointerTime!).inMilliseconds / 1000.0;
-      if (dt > 0.001) {
-        velocity = (pos - _lastPointerPos!) / dt;
-        // Clamp wild jumps (teleports between events).
-        if (velocity.distance > 4000) {
-          velocity = velocity * (4000 / velocity.distance);
-        }
+  /// Drain the queued splats into the fluid field, exactly like the
+  /// panel's frame loop (move splat, or 3-jet splash on tap).
+  void _applySplats(FluidSim fluid, Size? size) {
+    final h = size?.height ?? 1;
+    final radius = math.pow(SlatsPainter.cursorSize / h, 2) * 0.35;
+    for (final sp in _splats) {
+      if (sp.turn == null) {
+        // Drag: velocity splat (SPLAT_FORCE) + ink 0.13.
+        fluid.splatVelocity(
+          sp.u,
+          sp.v,
+          sp.du * FluidSim.splatForce,
+          sp.dv * FluidSim.splatForce,
+          radius,
+        );
+        fluid.splatInk(sp.u, sp.v, 0.13, radius);
+        continue;
       }
+      // Tap splash: three jets at 120° that spin the fluid outward,
+      // plus a 0.45 ink splat at the centre.
+      final turn = sp.turn!;
+      final jet = radius * 0.55;
+      final reach = math.sqrt(jet * 0.5) * 1.9;
+      const push = FluidSim.splatForce * 0.08;
+      for (var j = 0; j < FluidSim.splashJets; j++) {
+        final angle = turn + (j / FluidSim.splashJets) * math.pi * 2;
+        final dx = math.cos(angle);
+        final dy = math.sin(angle);
+        final pu = sp.u + (dx * reach) / fluid.aspect;
+        final pv = sp.v + dy * reach;
+        final spinX = (dx - dy) * math.sqrt1_2 * push;
+        final spinY = (dy + dx) * math.sqrt1_2 * push;
+        fluid.splatVelocity(pu, pv, spinX, spinY, jet);
+        fluid.splatInk(pu, pv, 0.75, jet);
+      }
+      fluid.splatInk(sp.u, sp.v, 0.45, radius);
     }
-    _trail.add(TrailSample(pos, velocity, strength, 0));
-    _lastPointerPos = pos;
-    _lastPointerTime = when;
+  }
+
+  /// Queue a splat (panel: `queue`). Keeps the fluid alive for
+  /// max(1.5, trail * 5) seconds after the last splat.
+  void _queue(double u, double v, double du, double dv, double? turn) {
+    if (_splats.length > 32) _splats.removeAt(0);
+    _splats.add(_Splat(u, v, du, dv, turn));
+    _fluidUntil = _elapsed + FluidSim.activeWindow;
+  }
+
+  /// UV location of a pointer event (panel: `locate`).
+  ({double u, double v, bool inside}) _locate(Offset pos) {
+    final size = _size;
+    if (size == null || size.width <= 0 || size.height <= 0) {
+      return (u: 0, v: 0, inside: false);
+    }
+    final x = pos.dx;
+    final y = pos.dy;
+    return (
+      u: x / size.width,
+      v: 1 - y / size.height,
+      inside: x >= 0 &&
+          y >= 0 &&
+          x <= size.width &&
+          y <= size.height,
+    );
   }
 
   void _onPointerDown(PointerDownEvent e) {
-    // Web splash on tap-down: one strong ink splat at the point plus
-    // three jets around it.
-    _lastPointerPos = e.localPosition;
-    _lastPointerTime = e.timeStamp;
-    _lastSampleTime = e.timeStamp;
-    _trail.add(
-      TrailSample(e.localPosition, Offset.zero, 0.45, 0),
-    );
-    for (var j = 0; j < 3; j++) {
-      final angle = j * (math.pi * 2 / 3);
-      _trail.add(
-        TrailSample(
-          e.localPosition + Offset(math.cos(angle), math.sin(angle)) * 15,
-          Offset.zero,
-          0.75,
-          0,
-        ),
-      );
-    }
+    // Panel: tap queues a splash (turn rotates by 2.39996 each tap).
+    // It does NOT set the move-tracking position.
+    if (_fluid == null) return;
+    final spot = _locate(e.localPosition);
+    if (!spot.inside) return;
+    _splashTurn += 2.39996;
+    _queue(spot.u, spot.v, 0, 0, _splashTurn);
     _pushFrame();
   }
 
   void _onPointerMove(PointerMoveEvent e) {
-    // One ink sample per frame at most (web splats once per rAF).
-    final last = _lastSampleTime;
-    if (last != null &&
-        (e.timeStamp - last).inMilliseconds < 16) {
-      _lastPointerPos = e.localPosition;
-      _lastPointerTime = e.timeStamp;
+    final size = _size;
+    if (_fluid == null || size == null) {
+      _pointerTracked = false;
       return;
     }
-    _lastSampleTime = e.timeStamp;
-    _addSample(e.localPosition, e.timeStamp, 0.13);
+    final spot = _locate(e.localPosition);
+    if (!spot.inside) {
+      _pointerTracked = false;
+      return;
+    }
+    if (_pointerTracked && _pointerPos != null) {
+      final prev = _pointerPos!;
+      if (e.localPosition.dx != prev.dx ||
+          e.localPosition.dy != prev.dy) {
+        _queue(
+          spot.u,
+          spot.v,
+          (e.localPosition.dx - prev.dx) / size.height,
+          (prev.dy - e.localPosition.dy) / size.height,
+          null,
+        );
+      }
+    }
+    _pointerPos = e.localPosition;
+    _pointerTracked = true;
     _pushFrame();
   }
 
   void _onPointerUp(PointerUpEvent e) {
-    _lastPointerPos = null;
-    _lastPointerTime = null;
+    _pointerPos = null;
+    _pointerTracked = false;
     _pushFrame();
   }
 
   void _onPointerCancel(PointerCancelEvent e) {
-    _lastPointerPos = null;
-    _lastPointerTime = null;
+    _pointerPos = null;
+    _pointerTracked = false;
     _pushFrame();
   }
 
@@ -210,28 +311,35 @@ class _SlatsBackgroundState extends State<SlatsBackground>
     _frame.value = SlatsFrame(
       time: f.time,
       intro: f.intro,
-      trail: List<TrailSample>.unmodifiable(_trail),
+      fluid: f.fluid,
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    return Listener(
-      // Translucent: react to touches anywhere (even empty background)
-      // while letting them pass through to buttons, fields and lists.
-      behavior: HitTestBehavior.translucent,
-      onPointerDown: _onPointerDown,
-      onPointerMove: _onPointerMove,
-      onPointerUp: _onPointerUp,
-      onPointerCancel: _onPointerCancel,
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: CustomPaint(painter: SlatsPainter(_frame)),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final size = constraints.biggest;
+        if (size.width > 0 && size.height > 0) _size = size;
+        return Listener(
+          // Translucent: react to touches anywhere (even empty
+          // background) while letting them pass through to buttons,
+          // fields and lists.
+          behavior: HitTestBehavior.translucent,
+          onPointerDown: _onPointerDown,
+          onPointerMove: _onPointerMove,
+          onPointerUp: _onPointerUp,
+          onPointerCancel: _onPointerCancel,
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: CustomPaint(painter: SlatsPainter(_frame)),
+              ),
+              widget.child,
+            ],
           ),
-          widget.child,
-        ],
-      ),
+        );
+      },
     );
   }
 }
@@ -277,11 +385,6 @@ class SlatsPainter extends CustomPainter {
   );
   static final double _horizon = _lerp(8.0, 0.5, perspective);
 
-  // Ink falloff: splat radius = (cursorSize/height)^2 * 0.35 in UV
-  // space, i.e. a Gaussian with sigma^2 = cursorSize^2 * 0.35 in px.
-  static const double _inkSigma2 = cursorSize * cursorSize * 0.35;
-  static final double _inkRadius = math.sqrt(_inkSigma2) * 3;
-
   static double _lerp(double a, double b, double t) => a + (b - a) * t;
 
   static double _clamp(double v, double lo, double hi) =>
@@ -313,7 +416,7 @@ class SlatsPainter extends CustomPainter {
 
     final time = f.time;
     final intro = f.intro;
-    final samples = f.trail;
+    final fluid = f.fluid;
     final front = intro * 1.35;
 
     // Bucket slats by (tint, alpha) so each bucket is one path draw.
@@ -333,25 +436,19 @@ class SlatsPainter extends CustomPainter {
       for (var i = 0; i < cols; i++) {
         final cx = originX + i * pitchX + slatW / 2;
 
-        // Pointer ink + flow at this slat (fluid sim approximation).
-        var ink = 0.0;
+        // Fluid flow + ink at this slat (field shader: flow =
+        // velocity * fluidTexel * size, ink = ink field). When the
+        // fluid is quiet there is no flow and no ink.
         var flowX = 0.0;
         var flowY = 0.0;
-        for (final s in samples) {
-          final dx = cx - s.pos.dx;
-          if (dx.abs() > _inkRadius) continue;
-          final dy = cy - s.pos.dy;
-          if (dy.abs() > _inkRadius) continue;
-          final d2 = dx * dx + dy * dy;
-          final falloff = math.exp(-d2 / _inkSigma2);
-          if (falloff < 0.01) continue;
-          // Ink fades with trail 1.4s; velocity advects away faster.
-          ink += s.strength *
-              falloff *
-              math.exp(-s.age / trail);
-          final vDecay = math.exp(-s.age);
-          flowX += s.velocity.dx * falloff * vDecay;
-          flowY += s.velocity.dy * falloff * vDecay;
+        var ink = 0.0;
+        if (fluid != null) {
+          final uvX = _clamp(cx / w, 0.0, 1.0);
+          final uvY = _clamp(1 - cy / h, 0.0, 1.0);
+          final sample = fluid.sample(uvX, uvY);
+          flowX = sample.$1 * (w / fluid.w);
+          flowY = sample.$2 * (h / fluid.h);
+          ink = sample.$3;
         }
 
         // World coords (field shader), displaced by the flow.
