@@ -45,6 +45,36 @@ const _panelHost = 'tz.xn--t1rz4fgxwfoe.de5.net';
 const _panelHostCn = 'tz.多喝热水.de5.net';
 const _panelPort = 8443;
 
+/// Inner client simulating the user's phone on a Chinese network: the
+/// panel host and Google/Cloudflare DoH are unresolvable (system DNS
+/// blocks the free domain; dns.google and cloudflare-dns.com are
+/// blocked/unreliable), but AliDNS and doh.pub resolve fine (real
+/// HTTP). The fallback must then succeed through AliDNS.
+class _ChinaBlockingClient extends http.BaseClient {
+  final http.Client _real = http.Client();
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) {
+    final host = request.url.host;
+    // The panel host (punycode), the Chinese form (which Uri.parse
+    // percent-encodes, hence the '%' check), and Google/Cloudflare
+    // DoH are all unresolvable from the phone.
+    final blocked = host == _panelHost ||
+        host.contains('%') ||
+        host == 'dns.google' ||
+        host == 'cloudflare-dns.com';
+    if (blocked) {
+      throw http.ClientException(
+        "ClientException with SocketException: Failed host lookup: "
+        "'$host' (OS Error: No address associated with hostname, "
+        "errno = 7)",
+        request.url,
+      );
+    }
+    return _real.send(request);
+  }
+}
+
 void main() {
   group('DohFallbackClient', () {
     test('normal path still works (no fallback when DNS is fine)',
@@ -105,6 +135,34 @@ void main() {
       expect(res.statusCode, 401);
       final body = jsonDecode(res.body) as Map<String, dynamic>;
       expect(body['error'], isNotEmpty);
+    }, timeout: const Timeout(Duration(minutes: 2)));
+
+    test(
+        'fallback uses AliDNS when Google/Cloudflare DoH are blocked '
+        '(Chinese network)', () async {
+      // The user's phone: system DNS fails for the panel host, and
+      // dns.google / cloudflare-dns.com are unreachable, so the old
+      // fallback died with "DoH fallback could not resolve". AliDNS
+      // must now resolve the host and fetch the real panel.
+      final client = DohFallbackClient(_ChinaBlockingClient());
+      final res = await client
+          .get(Uri.parse('https://$_panelHost:$_panelPort/api/setup-state'))
+          .timeout(const Duration(seconds: 60));
+      expect(res.statusCode, 200);
+      final body = jsonDecode(res.body) as Map<String, dynamic>;
+      expect(body.containsKey('needs_setup'), isTrue);
+    }, timeout: const Timeout(Duration(minutes: 2)));
+
+    test(
+        'AliDNS fallback works for the Chinese domain too when '
+        'Google/Cloudflare DoH are blocked', () async {
+      final client = DohFallbackClient(_ChinaBlockingClient());
+      final res = await client
+          .get(Uri.parse('https://$_panelHostCn:$_panelPort/api/setup-state'))
+          .timeout(const Duration(seconds: 60));
+      expect(res.statusCode, 200);
+      final body = jsonDecode(res.body) as Map<String, dynamic>;
+      expect(body.containsKey('needs_setup'), isTrue);
     }, timeout: const Timeout(Duration(minutes: 2)));
 
     test('non-DNS errors are rethrown, not retried via DoH', () async {
