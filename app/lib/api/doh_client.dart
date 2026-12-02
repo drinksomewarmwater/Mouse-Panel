@@ -20,25 +20,38 @@ import 'punycode.dart';
 /// This client keeps the normal path first (system DNS, no behaviour
 /// change for working setups) and only falls back when a request fails
 /// with a DNS lookup error. The fallback resolves the hostname through
-/// a DNS-over-HTTPS JSON API, then opens a raw socket to the resolved
-/// IP and performs the HTTPS handshake with the ORIGINAL hostname as
-/// SNI, so TLS certificate verification and the Host header are exactly
-/// the same as through the normal client. The panel server cannot tell
+/// DNS-over-HTTPS, then opens a raw socket to the resolved IP and
+/// performs the HTTPS handshake with the ORIGINAL hostname as SNI, so
+/// TLS certificate verification and the Host header are exactly the
+/// same as through the normal client. The panel server cannot tell
 /// the difference.
+///
+/// CRITICAL: the fallback must NEVER resolve a DoH server's hostname
+/// through the system DNS. On the affected phones the system DNS
+/// resolves NOTHING (not even dns.alidns.com), so a DoH query made
+/// through the normal client dies before it starts (chicken-and-egg:
+/// you need DNS to ask the DoH server). The browser does not have
+/// this problem because Chrome resolves the DoH server through its
+/// own DoH. Therefore the PRIMARY DoH path connects DIRECTLY to the
+/// resolver's IP with a raw socket + TLS (SNI = the resolver's
+/// hostname); the JSON APIs through the normal client are only a
+/// last resort for networks where raw sockets are blocked but the
+/// system DNS still resolves the DoH hostnames.
 ///
 /// Fallback chain for one hostname (China-friendly first: Google and
 /// Cloudflare DoH are blocked or unreliable on many Chinese networks,
 /// so they are last resorts only):
-///   1. https://dns.alidns.com/resolve (AliDNS DoH JSON API)
-///   2. https://doh.pub/dns-query (Tencent DNSPod DoH JSON API)
-///   3. https://dns.google/resolve (Google DoH JSON API)
-///   4. https://cloudflare-dns.com/dns-query (Cloudflare DoH JSON API)
-///   5. Raw-socket DoH to 223.5.5.5 / 223.6.6.6 with SNI dns.alidns.com
-///      (no DNS needed at all)
-///   6. Raw-socket DoH to 8.8.8.8 with SNI dns.google
-///   7. Raw-socket DoH to 1.1.1.1 with SNI cloudflare-dns.com
+///   1. Raw DoH to 223.5.5.5 / 223.6.6.6 (AliDNS), SNI dns.alidns.com
+///   2. Raw DoH to 119.29.29.29 (Tencent DNSPod), SNI doh.pub
+///   3. Raw DoH to 8.8.8.8 (Google), SNI dns.google
+///   4. Raw DoH to 1.1.1.1 (Cloudflare), SNI cloudflare-dns.com
+///   5. JSON DoH APIs through the normal client (AliDNS, doh.pub,
+///      Google, Cloudflare) — only reached when raw sockets fail.
 /// A records are preferred; AAAA is used only when no A record exists.
 /// Resolved addresses are cached for 5 minutes per hostname.
+/// When every step fails, the thrown error lists each step's failure
+/// reason so the cause is diagnosable instead of a bare "could not
+/// resolve".
 ///
 /// Only DNS lookup failures trigger the fallback. Any other error
 /// (connection refused, TLS failure, HTTP 4xx/5xx, wrong password)
@@ -149,6 +162,8 @@ class DohFallbackClient extends http.BaseClient {
         ? [ipLiteral]
         : await _resolveHost(asciiHost);
     if (addrs.isEmpty) {
+      // _resolveHost throws a detailed error on total failure, so
+      // this is only a defensive fallback and should be unreachable.
       throw http.ClientException(
         'DoH fallback could not resolve $asciiHost',
         url,
@@ -191,51 +206,72 @@ class DohFallbackClient extends http.BaseClient {
   static const _cacheTtl = Duration(minutes: 5);
 
   /// Resolve [host] (already ASCII/punycode) to IP addresses via
-  /// DNS-over-HTTPS, using the cache when fresh.
+  /// DNS-over-HTTPS, using the cache when fresh. Throws a
+  /// [http.ClientException] listing every failed step when nothing
+  /// resolves, so the cause is diagnosable.
   Future<List<InternetAddress>> _resolveHost(String host) async {
     final cached = _cache[host];
     if (cached != null && DateTime.now().isBefore(cached.expires)) {
       return cached.addrs;
     }
-    final addrs = await _resolveHostUncached(host);
-    if (addrs.isNotEmpty) {
+    final outcome = await _resolveHostUncached(host);
+    if (outcome.addrs.isNotEmpty) {
       _cache[host] = _CachedAddrs(
-        addrs,
+        outcome.addrs,
         DateTime.now().add(_cacheTtl),
       );
+      return outcome.addrs;
     }
-    return addrs;
+    throw http.ClientException(
+      'DoH fallback could not resolve $host: '
+      '${outcome.failures.join('; ')}',
+    );
   }
 
-  Future<List<InternetAddress>> _resolveHostUncached(String host) async {
-    // 1-4. JSON DoH APIs over the normal client (AliDNS / doh.pub are
-    // Chinese resolvers that system DNS resolves even when the panel's
-    // free domain is blocked; Google / Cloudflare are last resorts).
-    for (final endpoint in _dohEndpoints) {
-      try {
-        final addrs = await _queryDohJson(endpoint, host);
-        if (addrs.isNotEmpty) return addrs;
-      } catch (_) {
-        // Try the next endpoint.
-      }
-    }
-    // 5-7. DoH over a raw socket to a well-known resolver IP, with the
+  /// Try the whole DoH chain, recording why each step failed.
+  /// Raw direct-IP DoH comes FIRST: it never touches the system
+  /// DNS, so it works even when the system resolver returns
+  /// nothing at all (the chicken-and-egg case). The JSON APIs
+  /// through the normal client are only a last resort, for
+  /// networks where raw sockets are blocked but the system DNS
+  /// still resolves the DoH hostnames.
+  Future<_ResolveOutcome> _resolveHostUncached(String host) async {
+    final failures = <String>[];
+    // 1-4. DoH over a raw TLS socket to a resolver IP, with the
     // resolver hostname as SNI — needs no DNS at all.
     for (final raw in _dohRawEndpoints) {
       try {
         final addrs = await _queryDohRaw(raw, host);
-        if (addrs.isNotEmpty) return addrs;
-      } catch (_) {
-        // Try the next endpoint.
+        if (addrs.isNotEmpty) {
+          return _ResolveOutcome(addrs, failures);
+        }
+        failures.add('${raw.ip}: no answer');
+      } catch (e) {
+        failures.add('${raw.ip} (${raw.sniHost}): ${_shortError(e)}');
       }
     }
-    return [];
+    // 5. JSON DoH APIs over the normal client. These need the
+    // system DNS to resolve the DoH hostname, so they only help
+    // when the panel domain (not the DoH hostnames) is blocked.
+    for (final endpoint in _dohEndpoints) {
+      try {
+        final addrs = await _queryDohJson(endpoint, host);
+        if (addrs.isNotEmpty) {
+          return _ResolveOutcome(addrs, failures);
+        }
+        failures.add('${endpoint.host}: no answer');
+      } catch (e) {
+        failures.add('${endpoint.host}: ${_shortError(e)}');
+      }
+    }
+    return _ResolveOutcome(const [], failures);
   }
 
-  /// JSON DoH APIs over the normal client, China-friendly first.
-  /// AliDNS and doh.pub are Chinese resolvers reachable from Chinese
-  /// networks; Google and Cloudflare DoH are blocked or unreliable
-  /// there, so they are last resorts only.
+  /// JSON DoH APIs over the normal client (last resort only: they
+  /// need the system DNS to resolve the DoH hostname). AliDNS and
+  /// doh.pub are Chinese resolvers reachable from Chinese networks;
+  /// Google and Cloudflare DoH are blocked or unreliable there, so
+  /// they are last resorts only.
   static const _dohEndpoints = <_DohEndpoint>[
     _DohEndpoint('dns.alidns.com', '/resolve'),
     _DohEndpoint('doh.pub', '/dns-query'),
@@ -245,10 +281,12 @@ class DohFallbackClient extends http.BaseClient {
 
   /// DoH over a raw TLS socket to a resolver IP, with the resolver
   /// hostname as SNI — needs no DNS at all. AliDNS IPs first (they
-  /// are reachable from Chinese networks); 8.8.8.8 / 1.1.1.1 last.
+  /// are reachable from Chinese networks), Tencent DNSPod next,
+  /// 8.8.8.8 / 1.1.1.1 last.
   static const _dohRawEndpoints = <_DohRawEndpoint>[
     _DohRawEndpoint('223.5.5.5', 'dns.alidns.com', '/resolve'),
     _DohRawEndpoint('223.6.6.6', 'dns.alidns.com', '/resolve'),
+    _DohRawEndpoint('119.29.29.29', 'doh.pub', '/dns-query'),
     _DohRawEndpoint('8.8.8.8', 'dns.google', '/resolve'),
     _DohRawEndpoint('1.1.1.1', 'cloudflare-dns.com', '/dns-query'),
   ];
@@ -327,6 +365,44 @@ class DohFallbackClient extends http.BaseClient {
       return [];
     }
   }
+}
+
+/// Outcome of one full DoH chain attempt: the resolved addresses
+/// (empty when nothing resolved) plus one short failure reason per
+/// endpoint tried, so a total failure can say exactly what went
+/// wrong instead of a bare "could not resolve".
+class _ResolveOutcome {
+  final List<InternetAddress> addrs;
+  final List<String> failures;
+
+  const _ResolveOutcome(this.addrs, this.failures);
+}
+
+/// One-line reason for a DoH step failure, for the diagnosable
+/// error message. Keeps the useful part (DNS failure, OS error,
+/// timeout, HTTP status) and drops the verbose exception wrapper.
+String _shortError(Object e) {
+  if (e is TimeoutException) return 'timed out';
+  if (e is SocketException) {
+    final s = e.toString();
+    if (s.contains('Failed host lookup')) return 'system DNS cannot resolve';
+    final code = e.osError?.errorCode;
+    final msg = e.osError?.message ?? e.message;
+    if (code != null) return 'OS error $code: $msg';
+    return msg.isEmpty ? 'socket error' : msg;
+  }
+  if (e is http.ClientException) {
+    final m = e.message;
+    // Strip the "ClientException with SocketException: ..." wrapper.
+    final idx = m.lastIndexOf(': ');
+    final short = idx >= 0 ? m.substring(idx + 2) : m;
+    return short.length > 120 ? short.substring(0, 120) : short;
+  }
+  final s = e.toString();
+  final firstLine = s.split('\n').first;
+  return firstLine.length > 120
+      ? firstLine.substring(0, 120)
+      : firstLine;
 }
 
 class _CachedAddrs {
