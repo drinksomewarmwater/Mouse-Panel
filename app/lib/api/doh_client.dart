@@ -26,11 +26,17 @@ import 'punycode.dart';
 /// the same as through the normal client. The panel server cannot tell
 /// the difference.
 ///
-/// Fallback chain for one hostname:
-///   1. https://dns.google/resolve (Google DoH JSON API)
-///   2. https://cloudflare-dns.com/dns-query (Cloudflare DoH JSON API)
-///   3. Raw-socket DoH to 8.8.8.8 with SNI dns.google (no DNS needed)
-///   4. Raw-socket DoH to 1.1.1.1 with SNI cloudflare-dns.com
+/// Fallback chain for one hostname (China-friendly first: Google and
+/// Cloudflare DoH are blocked or unreliable on many Chinese networks,
+/// so they are last resorts only):
+///   1. https://dns.alidns.com/resolve (AliDNS DoH JSON API)
+///   2. https://doh.pub/dns-query (Tencent DNSPod DoH JSON API)
+///   3. https://dns.google/resolve (Google DoH JSON API)
+///   4. https://cloudflare-dns.com/dns-query (Cloudflare DoH JSON API)
+///   5. Raw-socket DoH to 223.5.5.5 / 223.6.6.6 with SNI dns.alidns.com
+///      (no DNS needed at all)
+///   6. Raw-socket DoH to 8.8.8.8 with SNI dns.google
+///   7. Raw-socket DoH to 1.1.1.1 with SNI cloudflare-dns.com
 /// A records are preferred; AAAA is used only when no A record exists.
 /// Resolved addresses are cached for 5 minutes per hostname.
 ///
@@ -202,9 +208,9 @@ class DohFallbackClient extends http.BaseClient {
   }
 
   Future<List<InternetAddress>> _resolveHostUncached(String host) async {
-    // 1-2. JSON DoH APIs over the normal client (these are major
-    // domains that system DNS resolves even when the panel's free
-    // domain is blocked).
+    // 1-4. JSON DoH APIs over the normal client (AliDNS / doh.pub are
+    // Chinese resolvers that system DNS resolves even when the panel's
+    // free domain is blocked; Google / Cloudflare are last resorts).
     for (final endpoint in _dohEndpoints) {
       try {
         final addrs = await _queryDohJson(endpoint, host);
@@ -213,7 +219,7 @@ class DohFallbackClient extends http.BaseClient {
         // Try the next endpoint.
       }
     }
-    // 3-4. DoH over a raw socket to a well-known resolver IP, with the
+    // 5-7. DoH over a raw socket to a well-known resolver IP, with the
     // resolver hostname as SNI — needs no DNS at all.
     for (final raw in _dohRawEndpoints) {
       try {
@@ -226,12 +232,23 @@ class DohFallbackClient extends http.BaseClient {
     return [];
   }
 
+  /// JSON DoH APIs over the normal client, China-friendly first.
+  /// AliDNS and doh.pub are Chinese resolvers reachable from Chinese
+  /// networks; Google and Cloudflare DoH are blocked or unreliable
+  /// there, so they are last resorts only.
   static const _dohEndpoints = <_DohEndpoint>[
+    _DohEndpoint('dns.alidns.com', '/resolve'),
+    _DohEndpoint('doh.pub', '/dns-query'),
     _DohEndpoint('dns.google', '/resolve'),
     _DohEndpoint('cloudflare-dns.com', '/dns-query'),
   ];
 
+  /// DoH over a raw TLS socket to a resolver IP, with the resolver
+  /// hostname as SNI — needs no DNS at all. AliDNS IPs first (they
+  /// are reachable from Chinese networks); 8.8.8.8 / 1.1.1.1 last.
   static const _dohRawEndpoints = <_DohRawEndpoint>[
+    _DohRawEndpoint('223.5.5.5', 'dns.alidns.com', '/resolve'),
+    _DohRawEndpoint('223.6.6.6', 'dns.alidns.com', '/resolve'),
     _DohRawEndpoint('8.8.8.8', 'dns.google', '/resolve'),
     _DohRawEndpoint('1.1.1.1', 'cloudflare-dns.com', '/dns-query'),
   ];
@@ -257,6 +274,12 @@ class DohFallbackClient extends http.BaseClient {
   }
 
   /// One DoH JSON query over a raw TLS socket to a resolver IP.
+  ///
+  /// The socket timeout is the short DoH timeout (10s), not the 30s
+  /// panel-request timeout: a blackholed resolver (TCP connects but
+  /// TLS never answers, as the sandbox does to AliDNS) must fail fast
+  /// so the chain moves on to the next endpoint instead of burning
+  /// 30s per query type.
   Future<List<InternetAddress>> _queryDohRaw(
     _DohRawEndpoint endpoint,
     String host,
@@ -274,6 +297,7 @@ class DohFallbackClient extends http.BaseClient {
         path: path,
         headers: {'Accept': 'application/dns-json'},
         body: null,
+        timeout: _dohTimeout,
       );
       if (raw.statusCode != 200) continue;
       final addrs = _parseDohJson(utf8.decode(raw.body), type);
