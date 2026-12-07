@@ -145,7 +145,7 @@ class PanelApi {
   /// GET /api/setup-state — only reveals whether an admin exists yet.
   Future<bool> needsSetup() async {
     final j = await _getJson('/api/setup-state');
-    return (j['needs_setup'] as bool?) ?? false;
+    return parseApiBool(j['needs_setup']) ?? false;
   }
 
   /// GET /api/config — panel name (public).
@@ -371,7 +371,7 @@ class PanelApi {
       '/api/admin/users/${Uri.encodeComponent(username)}/enable',
       {'enabled': enabled},
     );
-    return (j['expiry_cleared'] as bool?) ?? false;
+    return parseApiBool(j['expiry_cleared']) ?? false;
   }
 
   /// POST /api/admin/users/{username}/rename — {new_username}.
