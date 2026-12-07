@@ -2,7 +2,7 @@ name: mouse_panel
 description: "Mouse Panel (鼠鼠面板) native app — manage any Mouse Panel deployment from your phone. Enter a panel URL, log in, and manage nodes, users and traffic."
 # Prevent accidental publishing to pub.dev.
 publish_to: 'none'
-version: 1.1.1+3
+version: 1.1.2+4
 
 environment:
   sdk: ^3.5.0
