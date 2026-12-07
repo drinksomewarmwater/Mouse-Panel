@@ -9,6 +9,7 @@ import 'screens/settings_screen.dart';
 import 'screens/user_detail_screen.dart';
 import 'screens/users_screen.dart';
 import 'storage/session_store.dart';
+import 'widgets/panel_theme.dart';
 import 'widgets/slats_background.dart';
 
 void main() {
@@ -22,25 +23,10 @@ class MousePanelApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: '鼠鼠面板',
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.teal),
-        useMaterial3: true,
-      ),
-      darkTheme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: Colors.teal,
-          brightness: Brightness.dark,
-        ),
-        useMaterial3: true,
-        // Transparent so the animated slats background shows through
-        // every screen (login + all management pages).
-        scaffoldBackgroundColor: Colors.transparent,
-        appBarTheme: const AppBarTheme(
-          backgroundColor: Colors.transparent,
-          elevation: 0,
-          scrolledUnderElevation: 0,
-        ),
-      ),
+      // The app matches the web panel: same dark theme, same colors,
+      // same card/button/input styles (see widgets/panel_theme.dart).
+      theme: buildPanelTheme(),
+      darkTheme: buildPanelTheme(),
       // The app matches the web panel: dark, with the animated
       // MicroSlats background behind every page.
       themeMode: ThemeMode.dark,
