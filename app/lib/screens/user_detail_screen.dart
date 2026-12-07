@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../api/models.dart';
 import '../api/panel_api.dart';
+import '../widgets/panel_theme.dart';
 
 /// Edit one user (admin): usage, limits, expiry, enable/disable,
 /// password, rename, rotate credentials, subscription link, delete.
@@ -115,7 +116,6 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
           controller: controller,
           decoration: const InputDecoration(
             labelText: '新密码（至少 6 位）',
-            border: OutlineInputBorder(),
           ),
           obscureText: true,
           autofocus: true,
@@ -152,7 +152,6 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
           controller: controller,
           decoration: const InputDecoration(
             labelText: 'GB，留空表示不限',
-            border: OutlineInputBorder(),
           ),
           keyboardType: TextInputType.number,
           autofocus: true,
@@ -220,7 +219,6 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
           controller: controller,
           decoration: const InputDecoration(
             labelText: '新用户名',
-            border: OutlineInputBorder(),
           ),
           autofocus: true,
         ),
@@ -258,7 +256,8 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
             style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(context).colorScheme.error,
+              backgroundColor: PanelColors.dangerBg,
+              foregroundColor: PanelColors.dangerText,
             ),
             child: const Text('删除'),
           ),
@@ -321,105 +320,151 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
       body: ListView(
         padding: const EdgeInsets.symmetric(vertical: 8),
         children: [
-          ListTile(
-            title: const Text('状态'),
-            subtitle: Text(
-              _user.enabled
-                  ? '正常'
-                  : '已停用（${_user.disabledReason ?? ''}）',
-            ),
-            trailing: Switch(
-              value: _user.enabled,
-              onChanged: _user.isAdmin || _busy
-                  ? null
-                  : (_) => _toggleEnabled(),
+          PanelCard(
+            child: Column(
+              children: [
+                PanelRow(
+                  label: '状态',
+                  valueWidget: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        _user.enabled
+                            ? '正常'
+                            : '已停用（${_user.disabledReason ?? ''}）',
+                        style: const TextStyle(
+                          fontSize: 14,
+                          color: PanelColors.text,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Switch(
+                        value: _user.enabled,
+                        onChanged: _user.isAdmin || _busy
+                            ? null
+                            : (_) => _toggleEnabled(),
+                      ),
+                    ],
+                  ),
+                ),
+                if (usage != null) ...[
+                  PanelRow(
+                    label: '本月用量',
+                    value:
+                        '${formatBytes(usage.monthTotal)}（${usage.month}）',
+                  ),
+                  PanelRow(
+                    label: '今日用量',
+                    value:
+                        '${formatBytes(usage.todayTotal)}（${usage.today}）',
+                  ),
+                ],
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 7),
+                  child: Row(
+                    children: [
+                      const Text(
+                        '到期时间',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: PanelColors.secondary,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Align(
+                          alignment: Alignment.centerRight,
+                          child: Text(
+                            _expiryText(),
+                            style: const TextStyle(
+                              fontSize: 14,
+                              color: PanelColors.text,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      OutlinedButton(
+                        onPressed: _busy ? null : _clearExpiry,
+                        child: const Text('永久'),
+                      ),
+                      const SizedBox(width: 8),
+                      OutlinedButton(
+                        onPressed: _busy ? null : _setExpiry,
+                        child: const Text('设置'),
+                      ),
+                    ],
+                  ),
+                ),
+                ..._user.limits.entries.map(
+                  (e) => PanelRow(
+                    label: '月上限（${_serverName(e.key)}）',
+                    valueWidget: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          e.value == null
+                              ? '不限'
+                              : '${e.value!.toStringAsFixed(0)} GB',
+                          style: const TextStyle(
+                            fontSize: 14,
+                            color: PanelColors.text,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        OutlinedButton(
+                          onPressed:
+                              _busy ? null : () => _setLimit(e.key),
+                          child: const Text('修改'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                if (_user.vlessPort != null)
+                  PanelRow(
+                    label: 'VLESS 端口',
+                    value: '${_user.vlessPort}',
+                  ),
+              ],
             ),
           ),
-          if (usage != null) ...[
-            ListTile(
-              title: const Text('本月用量'),
-              subtitle: Text(
-                '${formatBytes(usage.monthTotal)}（${usage.month}）',
-              ),
-            ),
-            ListTile(
-              title: const Text('今日用量'),
-              subtitle: Text(
-                '${formatBytes(usage.todayTotal)}（${usage.today}）',
-              ),
-            ),
-          ],
-          const Divider(),
-          ListTile(
-            title: const Text('到期时间'),
-            subtitle: Text(_expiryText()),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
+          PanelCard(
+            child: Column(
               children: [
-                TextButton(
-                  onPressed: _busy ? null : _clearExpiry,
-                  child: const Text('永久'),
+                PanelActionButton(
+                  icon: Icons.link,
+                  label: '订阅链接',
+                  onTap: _busy ? null : _showSubUrl,
                 ),
-                TextButton(
-                  onPressed: _busy ? null : _setExpiry,
-                  child: const Text('设置'),
+                const SizedBox(height: 8),
+                PanelActionButton(
+                  icon: Icons.refresh,
+                  label: '轮换凭证',
+                  subtitle: '新的 HY2 密码、VLESS UUID 与订阅链接',
+                  onTap: _user.isAdmin || _busy ? null : _rotate,
+                ),
+                const SizedBox(height: 8),
+                PanelActionButton(
+                  icon: Icons.lock,
+                  label: '设置密码',
+                  onTap: _user.isAdmin || _busy ? null : _setPassword,
+                ),
+                const SizedBox(height: 8),
+                PanelActionButton(
+                  icon: Icons.edit,
+                  label: '改名',
+                  onTap: _busy ? null : _rename,
                 ),
               ],
             ),
           ),
-          ..._user.limits.entries.map(
-            (e) => ListTile(
-              title: Text('月上限（${_serverName(e.key)}）'),
-              subtitle: Text(
-                e.value == null
-                    ? '不限'
-                    : '${e.value!.toStringAsFixed(0)} GB',
-              ),
-              trailing: TextButton(
-                onPressed: _busy ? null : () => _setLimit(e.key),
-                child: const Text('修改'),
-              ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            child: PanelDangerButton(
+              label: '删除用户',
+              onPressed: _user.isAdmin || _busy ? null : _delete,
             ),
-          ),
-          if (_user.vlessPort != null)
-            ListTile(
-              title: const Text('VLESS 端口'),
-              subtitle: Text('${_user.vlessPort}'),
-            ),
-          const Divider(),
-          ListTile(
-            leading: const Icon(Icons.link),
-            title: const Text('订阅链接'),
-            onTap: _busy ? null : _showSubUrl,
-          ),
-          ListTile(
-            leading: const Icon(Icons.refresh),
-            title: const Text('轮换凭证'),
-            subtitle: const Text('新的 HY2 密码、VLESS UUID 与订阅链接'),
-            onTap: _user.isAdmin || _busy ? null : _rotate,
-          ),
-          ListTile(
-            leading: const Icon(Icons.lock),
-            title: const Text('设置密码'),
-            onTap: _user.isAdmin || _busy ? null : _setPassword,
-          ),
-          ListTile(
-            leading: const Icon(Icons.edit),
-            title: const Text('改名'),
-            onTap: _busy ? null : _rename,
-          ),
-          ListTile(
-            leading: Icon(
-              Icons.delete,
-              color: Theme.of(context).colorScheme.error,
-            ),
-            title: Text(
-              '删除用户',
-              style: TextStyle(
-                color: Theme.of(context).colorScheme.error,
-              ),
-            ),
-            onTap: _user.isAdmin || _busy ? null : _delete,
           ),
         ],
       ),
