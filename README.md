@@ -1,4 +1,4 @@
-# Mouse Panel 🐹 V1.2.1
+# Mouse Panel 🐹 V1.2.2
 
 ![License](https://img.shields.io/badge/license-MIT-blue.svg) ![Platform](https://img.shields.io/badge/platform-Debian%20%7C%20Ubuntu-green.svg) ![Hysteria](https://img.shields.io/badge/Hysteria-v2.x-orange.svg)
 
@@ -348,6 +348,12 @@ Python 依赖：bcrypt（pyca，面板登录密码哈希，Apache-2.0）、grpci
 ## 更新日志
 
 与 `CHANGELOG.md` 同步维护（内容相同，只记功能层面的变化）。
+
+### V1.2.2 (2026-12-07)
+
+**修复**
+
+- App 登录修复：之前发布版 APK 缺少联网权限（INTERNET），系统会拦截全部网络请求、报 Operation not permitted，App 从来没成功联网过（总流量 0KB）；现在已补上，登录恢复正常。之前几轮修的 punycode、DoH 都是错的层——socket 本身就被系统拦了，DNS/TLS 根本没走到。另查实：调试版 APK 自带该权限（Flutter 工具调试用注入的），所以调试版能联网、发布版不能，这也是之前没发现的原因。App 自身版本升到 1.1.1。
 
 ### V1.2.1 (2026-12-02)
 
