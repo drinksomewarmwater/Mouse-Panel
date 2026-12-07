@@ -665,6 +665,7 @@
     <div class="confirm-modal-title" id="version-modal-title">V1.2.2 更新日志</div>
     <ul class="version-list">
       <li>App 登录修复：之前发布版 APK 缺少联网权限（INTERNET），系统会拦截全部网络请求、报 Operation not permitted，App 从来没成功联网过；现在已补上，登录恢复正常（App 自身版本升到 1.1.1）</li>
+      <li>App 用户管理页闪退修复：用户列表接口返回的是整数 0/1，App 按布尔值强转直接崩溃；现在解析时整数和布尔都认（App 自身版本升到 1.1.2）</li>
     </ul>
     <div style="margin-bottom:18px;"><a class="version-link" href="https://github.com/drinksomewarmwater/Mouse-Panel" target="_blank" rel="noopener">GitHub 项目：drinksomewarmwater/Mouse-Panel ↗</a></div>
     <div style="margin-bottom:18px;"><a class="version-link" data-apk-link href="https://github.com/drinksomewarmwater/Mouse-Panel/releases/latest" target="_blank" rel="noopener">下载 Android App（APK）↗</a></div>
