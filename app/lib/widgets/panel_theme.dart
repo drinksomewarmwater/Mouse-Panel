@@ -283,12 +283,15 @@ class StatBox extends StatelessWidget {
   final String label;
   final String value;
   final Color? valueColor;
+  /// When true the box spans the whole row (used by 今日合计).
+  final bool fullWidth;
 
   const StatBox({
     super.key,
     required this.label,
     required this.value,
     this.valueColor,
+    this.fullWidth = false,
   });
 
   @override
@@ -347,7 +350,10 @@ class StatRow extends StatelessWidget {
           spacing: gap,
           runSpacing: gap,
           children: boxes
-              .map((b) => SizedBox(width: width, child: b))
+              .map((b) => SizedBox(
+                    width: b.fullWidth ? constraints.maxWidth : width,
+                    child: b,
+                  ))
               .toList(),
         );
       },
