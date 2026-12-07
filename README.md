@@ -356,6 +356,7 @@ Python 依赖：bcrypt（pyca，面板登录密码哈希，Apache-2.0）、grpci
 - App 登录修复：之前发布版 APK 缺少联网权限（INTERNET），系统会拦截全部网络请求、报 Operation not permitted，App 从来没成功联网过（总流量 0KB）；现在已补上，登录恢复正常。之前几轮修的 punycode、DoH 都是错的层——socket 本身就被系统拦了，DNS/TLS 根本没走到。另查实：调试版 APK 自带该权限（Flutter 工具调试用注入的），所以调试版能联网、发布版不能，这也是之前没发现的原因。
 - App 用户管理页闪退修复：用户列表接口返回的是 SQLite 的整数 0/1（enabled、pw_set 等字段），App 按布尔值强转直接崩溃（type 'int' is not a subtype of type 'bool?'）；现在解析时整数和布尔都认，超限原因字符串也按停用处理。
 - App 版本号与项目同步：App 自身版本改用项目版本号（1.2.2），以后项目升版 App 跟着升版，不再单独走 1.1.x。
+- App 仪表盘微调：更新时间从服务器卡片标题移到“鼠鼠面板”大标题后面（小字），卡片标题不再换行（Debian-US 与 Debian-KR 一致）；“今日合计”改成通栏显示。
 
 ### V1.2.1 (2026-12-02)
 
