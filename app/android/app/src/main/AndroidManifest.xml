@@ -1,4 +1,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- INTERNET permission: without it Android blocks every socket
+         with EPERM (Operation not permitted) and the app can never
+         reach any panel. The Flutter embedding does NOT provide it:
+         the V1.2.1 release APK shipped without it (the debug APK has
+         it only because the Flutter tool injects it for debugging),
+         so the app showed 0KB traffic and every login failed. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="鼠鼠面板"
         android:name="${applicationName}"
