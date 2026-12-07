@@ -4,6 +4,7 @@ import '../api/models.dart';
 import '../api/panel_api.dart';
 import '../api/punycode.dart';
 import '../storage/session_store.dart';
+import '../widgets/panel_theme.dart';
 
 /// Login screen: panel URL + username + password.
 ///
@@ -91,129 +92,162 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  /// Web `.login-card label`: grey 13px label above each input.
+  Widget _fieldLabel(String text) => Padding(
+        padding: const EdgeInsets.only(top: 12, bottom: 4),
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: Text(
+            text,
+            style: const TextStyle(
+              fontSize: 13,
+              color: PanelColors.secondary,
+            ),
+          ),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
+    // Web login page: no top bar, the card sits 80px down a 380px
+    // column (.login-wrap / .login-card).
     return Scaffold(
-      appBar: AppBar(title: const Text('鼠鼠面板')),
-      body: Center(
+      body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Login logo: the hamster mascot (transparent PNG).
-                Image.asset(
-                  'assets/icon/app-icon-1024.png',
-                  width: 112,
-                  height: 112,
-                ),
-                const SizedBox(height: 16),
-                const Text(
-                  '登录你的面板',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
+          padding: const EdgeInsets.fromLTRB(16, 64, 16, 24),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 380),
+              child: Column(
+                children: [
+                  // Login logo: the hamster mascot (transparent PNG).
+                  Image.asset(
+                    'assets/icon/app-icon-1024.png',
+                    width: 112,
+                    height: 112,
                   ),
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  '输入面板地址、用户名和密码。面板地址可以是任何部署了鼠鼠面板的服务器。',
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 24),
-                TextFormField(
-                  controller: _urlController,
-                  decoration: const InputDecoration(
-                    labelText: '面板地址',
-                    hintText: 'panel.example.com:8443',
-                    prefixIcon: Icon(Icons.link),
-                    border: OutlineInputBorder(),
-                  ),
-                  keyboardType: TextInputType.url,
-                  textInputAction: TextInputAction.next,
-                  autocorrect: false,
-                  validator: (v) {
-                    if (v == null || v.trim().isEmpty) {
-                      return '请输入面板地址';
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _userController,
-                  decoration: const InputDecoration(
-                    labelText: '用户名',
-                    prefixIcon: Icon(Icons.person),
-                    border: OutlineInputBorder(),
-                  ),
-                  textInputAction: TextInputAction.next,
-                  autocorrect: false,
-                  validator: (v) {
-                    if (v == null || v.trim().isEmpty) {
-                      return '请输入用户名';
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _passController,
-                  decoration: InputDecoration(
-                    labelText: '密码',
-                    prefixIcon: const Icon(Icons.lock),
-                    border: const OutlineInputBorder(),
-                    suffixIcon: IconButton(
-                      icon: Icon(
-                        _obscurePassword
-                            ? Icons.visibility
-                            : Icons.visibility_off,
+                  const SizedBox(height: 16),
+                  PanelCard(
+                    padding: const EdgeInsets.all(24),
+                    margin: EdgeInsets.zero,
+                    child: Form(
+                      key: _formKey,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const Text(
+                            '鼠鼠面板',
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w600,
+                              color: PanelColors.text,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          const Text(
+                            '输入面板地址、用户名和密码。面板地址可以是任何部署了鼠鼠面板的服务器。',
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: PanelColors.secondary,
+                            ),
+                          ),
+                          _fieldLabel('面板地址'),
+                          TextFormField(
+                            controller: _urlController,
+                            decoration: const InputDecoration(
+                              hintText: 'panel.example.com:8443',
+                            ),
+                            keyboardType: TextInputType.url,
+                            textInputAction: TextInputAction.next,
+                            autocorrect: false,
+                            validator: (v) {
+                              if (v == null || v.trim().isEmpty) {
+                                return '请输入面板地址';
+                              }
+                              return null;
+                            },
+                          ),
+                          _fieldLabel('用户名'),
+                          TextFormField(
+                            controller: _userController,
+                            decoration: const InputDecoration(
+                              hintText: '用户名',
+                            ),
+                            textInputAction: TextInputAction.next,
+                            autocorrect: false,
+                            validator: (v) {
+                              if (v == null || v.trim().isEmpty) {
+                                return '请输入用户名';
+                              }
+                              return null;
+                            },
+                          ),
+                          _fieldLabel('密码'),
+                          TextFormField(
+                            controller: _passController,
+                            decoration: InputDecoration(
+                              hintText: '密码',
+                              suffixIcon: IconButton(
+                                icon: Icon(
+                                  _obscurePassword
+                                      ? Icons.visibility
+                                      : Icons.visibility_off,
+                                  color: PanelColors.secondary,
+                                ),
+                                onPressed: () => setState(
+                                  () =>
+                                      _obscurePassword = !_obscurePassword,
+                                ),
+                              ),
+                            ),
+                            obscureText: _obscurePassword,
+                            textInputAction: TextInputAction.done,
+                            onFieldSubmitted: (_) => _login(),
+                            validator: (v) {
+                              if (v == null || v.isEmpty) {
+                                return '请输入密码';
+                              }
+                              return null;
+                            },
+                          ),
+                          if (_error != null) ...[
+                            const SizedBox(height: 10),
+                            Text(
+                              _error!,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                color: PanelColors.bad,
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: 18),
+                          FilledButton(
+                            onPressed: _busy ? null : _login,
+                            child: _busy
+                                ? const SizedBox(
+                                    height: 20,
+                                    width: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Text('登录'),
+                          ),
+                          const SizedBox(height: 12),
+                          const Text(
+                            '登录后会话有效期 30 天；密码不会保存在手机上。',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: PanelColors.secondary,
+                            ),
+                          ),
+                        ],
                       ),
-                      onPressed: () => setState(
-                        () => _obscurePassword = !_obscurePassword,
-                      ),
-                    ),
-                  ),
-                  obscureText: _obscurePassword,
-                  textInputAction: TextInputAction.done,
-                  onFieldSubmitted: (_) => _login(),
-                  validator: (v) {
-                    if (v == null || v.isEmpty) {
-                      return '请输入密码';
-                    }
-                    return null;
-                  },
-                ),
-                if (_error != null) ...[
-                  const SizedBox(height: 12),
-                  Text(
-                    _error!,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
                     ),
                   ),
                 ],
-                const SizedBox(height: 20),
-                FilledButton(
-                  onPressed: _busy ? null : _login,
-                  child: _busy
-                      ? const SizedBox(
-                          height: 20,
-                          width: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Text('登录'),
-                ),
-                const SizedBox(height: 12),
-                const Text(
-                  '登录后会话有效期 30 天；密码不会保存在手机上。',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 12),
-                ),
-              ],
+              ),
             ),
           ),
         ),
