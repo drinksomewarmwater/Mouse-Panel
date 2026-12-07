@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../api/models.dart';
 import '../api/panel_api.dart';
+import '../widgets/panel_theme.dart';
 import '../widgets/traffic_card.dart';
 
 /// Admin user management: list all users with monthly usage,
@@ -68,9 +69,7 @@ class _UsersScreenState extends State<UsersScreen> {
         content: TextField(
           controller: nameController,
           decoration: const InputDecoration(
-            labelText: '用户名',
             hintText: '只允许字母、数字、下划线等',
-            border: OutlineInputBorder(),
           ),
           autofocus: true,
           autocorrect: false,
@@ -132,12 +131,24 @@ class _UsersScreenState extends State<UsersScreen> {
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _error != null
-              ? Center(child: Text(_error!))
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text(
+                      _error!,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: PanelColors.bad,
+                      ),
+                    ),
+                  ),
+                )
               : RefreshIndicator(
                   onRefresh: _refresh,
-                  child: ListView.separated(
+                  child: ListView.builder(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
                     itemCount: _users.length,
-                    separatorBuilder: (_, __) => const Divider(height: 1),
                     itemBuilder: (context, i) {
                       final user = _users[i];
                       return UserTile(
