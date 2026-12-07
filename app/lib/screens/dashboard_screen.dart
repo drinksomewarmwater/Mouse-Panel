@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../api/models.dart';
 import '../api/panel_api.dart';
+import '../widgets/panel_theme.dart';
 import '../widgets/traffic_card.dart';
 
 /// Dashboard: server traffic cards + node links.
@@ -148,7 +149,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(_error!, textAlign: TextAlign.center),
+                        Text(
+                          _error!,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: PanelColors.bad,
+                          ),
+                        ),
                         const SizedBox(height: 12),
                         FilledButton(
                           onPressed: _refresh,
@@ -160,9 +168,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 )
               : RefreshIndicator(
                   onRefresh: _refresh,
-                  child: widget.me.isAdmin
-                      ? _adminBody(context)
-                      : _userBody(context),
+                  child: widget.me.isAdmin ? _adminBody() : _userBody(),
                 ),
       floatingActionButton: widget.me.isAdmin
           ? FloatingActionButton(
@@ -174,7 +180,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  Widget _adminBody(BuildContext context) {
+  Widget _adminBody() {
     final children = <Widget>[];
     if (_local != null) {
       children.add(
@@ -190,18 +196,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
     children.add(
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-        child: Row(
-          children: [
-            Text(
-              '节点链接',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const Spacer(),
-            TextButton(
-              onPressed: widget.onOpenNodes,
-              child: const Text('全部'),
-            ),
-          ],
+        child: PanelSectionTitle(
+          title: '节点链接',
+          trailing: TextButton(
+            onPressed: widget.onOpenNodes,
+            child: const Text('全部'),
+          ),
         ),
       ),
     );
@@ -243,45 +243,65 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return ListView(children: children);
   }
 
-  Widget _userBody(BuildContext context) {
+  Widget _userBody() {
     final usage = _myUsage;
     final children = <Widget>[];
     if (usage != null) {
       children.add(
-        Card(
-          margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '本月 ${usage.month}',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                const SizedBox(height: 8),
-                Text('已用 ${formatBytes(usage.monthTotal)}'),
-                Text('今日 ${usage.today}：${formatBytes(usage.todayTotal)}'),
-                if (widget.me.enabled == false)
-                  Text(
-                    '账号已停用：${widget.me.disabledReason ?? ''}',
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
+        PanelCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Expanded(
+                    child: Text(
+                      '我的流量',
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w600,
+                        color: PanelColors.text,
+                      ),
                     ),
                   ),
+                  PanelBadge(
+                    label: widget.me.enabled ? '正常' : '已停用',
+                    ok: widget.me.enabled,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              StatRow(
+                boxes: [
+                  StatBox(
+                    label: '本月（${usage.month}）',
+                    value: formatBytes(usage.monthTotal),
+                  ),
+                  StatBox(
+                    label: '今日（${usage.today}）',
+                    value: formatBytes(usage.todayTotal),
+                  ),
+                ],
+              ),
+              if (widget.me.enabled == false) ...[
+                const SizedBox(height: 10),
+                Text(
+                  '账号已停用：${widget.me.disabledReason ?? ''}',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: PanelColors.bad,
+                  ),
+                ),
               ],
-            ),
+            ],
           ),
         ),
       );
     }
     children.add(
-      Padding(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-        child: Text(
-          '我的节点',
-          style: Theme.of(context).textTheme.titleMedium,
-        ),
+      const Padding(
+        padding: EdgeInsets.fromLTRB(16, 16, 16, 4),
+        child: PanelSectionTitle(title: '我的节点'),
       ),
     );
     for (final l in _myLinks) {
