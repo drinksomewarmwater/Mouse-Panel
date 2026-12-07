@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../api/models.dart';
 import '../api/panel_api.dart';
+import '../widgets/panel_theme.dart';
 import '../widgets/traffic_card.dart';
 
 /// Admin node links: local + remote VLESS/HY2 links, with one-tap
@@ -142,10 +143,23 @@ class _NodesScreenState extends State<NodesScreen> {
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _error != null
-              ? Center(child: Text(_error!))
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text(
+                      _error!,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: PanelColors.bad,
+                      ),
+                    ),
+                  ),
+                )
               : RefreshIndicator(
                   onRefresh: _refresh,
                   child: ListView(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
                     children: [
                       if (_localLinks != null)
                         _serverSection(
@@ -179,22 +193,22 @@ class _NodesScreenState extends State<NodesScreen> {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-          child: Row(
-            children: [
-              Text(
-                name,
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const Spacer(),
-              TextButton(
-                onPressed: _busy ? null : () => _rotate(id, 'vless'),
-                child: const Text('轮换 VLESS'),
-              ),
-              TextButton(
-                onPressed: _busy ? null : () => _rotate(id, 'hy2'),
-                child: const Text('轮换 HY2'),
-              ),
-            ],
+          child: PanelSectionTitle(
+            title: name,
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                OutlinedButton(
+                  onPressed: _busy ? null : () => _rotate(id, 'vless'),
+                  child: const Text('轮换 VLESS'),
+                ),
+                const SizedBox(width: 8),
+                OutlinedButton(
+                  onPressed: _busy ? null : () => _rotate(id, 'hy2'),
+                  child: const Text('轮换 HY2'),
+                ),
+              ],
+            ),
           ),
         ),
         NodeLinkTile(
