@@ -99,7 +99,7 @@ ThemeData buildPanelTheme() {
       iconTheme: IconThemeData(color: PanelColors.text),
       actionsIconTheme: IconThemeData(color: PanelColors.text),
     ),
-    cardTheme: const CardTheme(
+    cardTheme: const CardThemeData(
       color: PanelColors.cardBg,
       elevation: 0,
       shape: RoundedRectangleBorder(
@@ -157,7 +157,7 @@ ThemeData buildPanelTheme() {
         ),
       ),
     ),
-    dialogTheme: const DialogTheme(
+    dialogTheme: const DialogThemeData(
       backgroundColor: PanelColors.modalBg,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.all(Radius.circular(16)),
@@ -340,7 +340,7 @@ class StatRow extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final columns = constraints.maxWidth >= 560 ? 3 : 2;
-        final gap = 12.0;
+        const gap = 12.0;
         final width =
             (constraints.maxWidth - gap * (columns - 1)) / columns;
         return Wrap(
