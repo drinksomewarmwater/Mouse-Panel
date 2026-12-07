@@ -1,15 +1,22 @@
 import 'package:flutter/material.dart';
 
 import '../api/models.dart';
+import 'panel_theme.dart';
 
 /// A traffic card for one server: month usage vs quota, today usage,
 /// service state and certificate expiry.
+///
+/// Styled after the web panel's server card: h2 title + service
+/// badges, `.stat` boxes (本月合计 / 月度额度 / 入站 / 出站,
+/// 今日入站 / 今日出站 / 今日合计), an 8px usage bar, hint lines.
 class TrafficCard extends StatelessWidget {
   final String title;
   final String subtitle;
-  final num monthUsedBytes;
+  final num monthRx;
+  final num monthTx;
   final double? quotaGb;
-  final num todayUsedBytes;
+  final num todayRx;
+  final num todayTx;
   final String monthLabel;
   final String todayLabel;
   final String singboxState;
@@ -24,9 +31,11 @@ class TrafficCard extends StatelessWidget {
     super.key,
     required this.title,
     required this.subtitle,
-    required this.monthUsedBytes,
+    required this.monthRx,
+    required this.monthTx,
     required this.quotaGb,
-    required this.todayUsedBytes,
+    required this.todayRx,
+    required this.todayTx,
     required this.monthLabel,
     required this.todayLabel,
     required this.singboxState,
@@ -38,14 +47,19 @@ class TrafficCard extends StatelessWidget {
     this.updated,
   });
 
+  num get monthUsedBytes => monthRx + monthTx;
+  num get todayUsedBytes => todayRx + todayTx;
+
   /// Build from GET /api/data (local server).
   factory TrafficCard.fromLocal(LocalData d, String title) {
     return TrafficCard(
       title: title,
       subtitle: d.domain,
-      monthUsedBytes: d.monthTotal,
+      monthRx: d.rx,
+      monthTx: d.tx,
       quotaGb: d.quotaGb,
-      todayUsedBytes: d.todayTotal,
+      todayRx: d.todayRx,
+      todayTx: d.todayTx,
       monthLabel: d.month,
       todayLabel: d.todayDate,
       singboxState: d.singbox,
@@ -63,9 +77,11 @@ class TrafficCard extends StatelessWidget {
     return TrafficCard(
       title: title,
       subtitle: s.domain,
-      monthUsedBytes: s.monthTotal,
+      monthRx: s.monthRx,
+      monthTx: s.monthTx,
       quotaGb: s.quotaGb,
-      todayUsedBytes: s.todayTotal,
+      todayRx: s.todayRx,
+      todayTx: s.todayTx,
       monthLabel: s.month,
       todayLabel: '',
       singboxState: s.singbox,
@@ -80,109 +96,135 @@ class TrafficCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final pct = usagePct(monthUsedBytes, quotaGb);
-    final theme = Theme.of(context);
-    final overAlert =
-        pct != null && pct >= alertThresholdPct;
-    final overDisable =
-        pct != null && pct >= disableThresholdPct;
+    final overAlert = pct != null && pct >= alertThresholdPct;
+    final overDisable = pct != null && pct >= disableThresholdPct;
     final barColor = overDisable
-        ? Colors.red
+        ? PanelColors.bad
         : overAlert
-            ? Colors.orange
-            : theme.colorScheme.primary;
-
-    return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    title,
-                    style: theme.textTheme.titleMedium,
-                  ),
-                ),
-                if (updated != null)
-                  Text(
-                    updated!,
-                    style: theme.textTheme.bodySmall,
-                  ),
-              ],
-            ),
-            if (subtitle.isNotEmpty)
-              Text(subtitle, style: theme.textTheme.bodySmall),
-            const SizedBox(height: 12),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text('本月 $monthLabel', style: theme.textTheme.bodyMedium),
-                Text(
-                  quotaGb != null
-                      ? '${formatBytes(monthUsedBytes)} / ${quotaGb!.toStringAsFixed(0)} GB'
-                      : formatBytes(monthUsedBytes),
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: overDisable ? Colors.red : null,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            if (pct != null)
-              LinearProgressIndicator(
-                value: (pct / 100).clamp(0.0, 1.0),
-                backgroundColor:
-                    theme.colorScheme.surfaceContainerHighest,
-                valueColor: AlwaysStoppedAnimation<Color>(barColor),
-              )
-            else
-              LinearProgressIndicator(
-                backgroundColor:
-                    theme.colorScheme.surfaceContainerHighest,
-              ),
-            if (pct != null)
-              Align(
-                alignment: Alignment.centerRight,
+            ? PanelColors.warn
+            : PanelColors.accent;
+    return PanelCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
                 child: Text(
-                  '${pct.toStringAsFixed(1)}%',
-                  style: theme.textTheme.bodySmall,
+                  title,
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w600,
+                    color: PanelColors.text,
+                  ),
                 ),
               ),
-            const SizedBox(height: 8),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
+              PanelBadge(
+                label: 'sing-box',
+                ok: singboxState == 'active',
+              ),
+              const SizedBox(width: 6),
+              PanelBadge(
+                label: 'HY2',
+                ok: hysteriaState == 'active',
+              ),
+              if (updated != null) ...[
+                const SizedBox(width: 8),
                 Text(
-                  todayLabel.isNotEmpty
-                      ? '今日 $todayLabel：${formatBytes(todayUsedBytes)}'
-                      : '今日：${formatBytes(todayUsedBytes)}',
-                  style: theme.textTheme.bodySmall,
-                ),
-                Text(
-                  'sing-box $singboxState · HY2 $hysteriaState',
-                  style: theme.textTheme.bodySmall,
+                  updated!,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: PanelColors.secondary,
+                  ),
                 ),
               ],
-            ),
+            ],
+          ),
+          if (subtitle.isNotEmpty) ...[
             const SizedBox(height: 4),
             Text(
-              certDaysLeft >= 0
-                  ? '节点证书：$certNotAfter（剩 $certDaysLeft 天）'
-                  : '节点证书：$certNotAfter',
-              style: theme.textTheme.bodySmall,
+              subtitle,
+              style: const TextStyle(
+                fontSize: 13,
+                color: PanelColors.secondary,
+              ),
             ),
           ],
-        ),
+          const SizedBox(height: 12),
+          StatRow(
+            boxes: [
+              StatBox(
+                label: '本月合计（$monthLabel）',
+                value: formatBytes(monthUsedBytes),
+                valueColor: overDisable ? PanelColors.bad : null,
+              ),
+              StatBox(
+                label: '月度额度',
+                value: quotaGb != null
+                    ? '${quotaGb!.toStringAsFixed(0)} GB'
+                    : '不限',
+              ),
+              StatBox(label: '入站', value: formatBytes(monthRx)),
+              StatBox(label: '出站', value: formatBytes(monthTx)),
+            ],
+          ),
+          const SizedBox(height: 12),
+          StatRow(
+            boxes: [
+              StatBox(label: '今日入站', value: formatBytes(todayRx)),
+              StatBox(label: '今日出站', value: formatBytes(todayTx)),
+              StatBox(
+                label: todayLabel.isNotEmpty
+                    ? '今日合计（$todayLabel）'
+                    : '今日合计',
+                value: formatBytes(todayUsedBytes),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          if (pct != null) ...[
+            PanelProgressBar(
+              fraction: pct / 100,
+              fillColor: barColor,
+            ),
+            const SizedBox(height: 6),
+            Align(
+              alignment: Alignment.centerRight,
+              child: Text(
+                '已用 ${pct.toStringAsFixed(1)}%',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: overDisable
+                      ? PanelColors.bad
+                      : overAlert
+                          ? PanelColors.warn
+                          : PanelColors.secondary,
+                ),
+              ),
+            ),
+          ] else
+            const PanelProgressBar(fraction: 0),
+          const SizedBox(height: 6),
+          Text(
+            certDaysLeft >= 0
+                ? '节点证书：$certNotAfter（剩 $certDaysLeft 天）'
+                : '节点证书：$certNotAfter',
+            style: const TextStyle(
+              fontSize: 12,
+              color: PanelColors.secondary,
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
-/// A small tile for one user row in the admin user list.
+/// One user row in the admin user list.
+///
+/// Styled after the web panel's mobile user table: each row is its
+/// own card, grey label on the left, value on the right, status as
+/// a `.badge` pill.
 class UserTile extends StatelessWidget {
   final PanelUser user;
   final Map<String, String> serverNames;
@@ -197,44 +239,52 @@ class UserTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final usage = user.usage;
-    final monthUsed =
-        usage != null ? formatBytes(usage.monthTotal) : '—';
+    final monthUsed = usage != null ? formatBytes(usage.monthTotal) : '—';
     final status = !user.enabled
-        ? (user.disabledReason == 'pending_setup'
-            ? '待设置密码'
-            : '已停用')
+        ? (user.disabledReason == 'pending_setup' ? '待设置密码' : '已停用')
         : user.isAdmin
             ? '管理员'
             : '正常';
-    return ListTile(
-      title: Text(user.username),
-      subtitle: Text(
-        '本月 $monthUsed'
-        '${user.expiresAt != null ? ' · 到期 ${_expiryText(user.expiresAt!)}' : ''}',
-      ),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            padding:
-                const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            decoration: BoxDecoration(
-              color: user.enabled
-                  ? theme.colorScheme.primaryContainer
-                  : theme.colorScheme.errorContainer,
-              borderRadius: BorderRadius.circular(12),
+    final statusOk = user.enabled;
+    return PanelCard(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 7),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      user.username,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: PanelColors.text,
+                      ),
+                    ),
+                  ),
+                  PanelBadge(label: status, ok: statusOk),
+                  const SizedBox(width: 4),
+                  const Icon(
+                    Icons.chevron_right,
+                    size: 20,
+                    color: PanelColors.secondary,
+                  ),
+                ],
+              ),
             ),
-            child: Text(
-              status,
-              style: theme.textTheme.bodySmall,
-            ),
-          ),
-          const Icon(Icons.chevron_right),
-        ],
+            PanelRow(label: '本月用量', value: monthUsed),
+            if (user.expiresAt != null)
+              PanelRow(label: '到期', value: _expiryText(user.expiresAt!)),
+          ],
+        ),
       ),
-      onTap: onTap,
     );
   }
 
@@ -246,6 +296,10 @@ class UserTile extends StatelessWidget {
 }
 
 /// A copyable node-link row (VLESS / HY2 / subscription URL).
+///
+/// Styled after the web panel's link card: label + copy button on
+/// top, the link itself in a `.linkbox` (dark box, light-blue 12px,
+/// fully visible and selectable).
 class NodeLinkTile extends StatelessWidget {
   final String label;
   final String? link;
@@ -262,28 +316,39 @@ class NodeLinkTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final text = link ?? '暂无';
-    return ListTile(
-      title: Text(label),
-      subtitle: Text(
-        text,
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-        style: theme.textTheme.bodySmall?.copyWith(
-          fontFamily: 'monospace',
-        ),
+    return PanelCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  label,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: PanelColors.text,
+                  ),
+                ),
+              ),
+              if (disabled)
+                const PanelBadge(label: '已停用', ok: false),
+              if (link != null) ...[
+                const SizedBox(width: 8),
+                OutlinedButton.icon(
+                  onPressed: onCopy,
+                  icon: const Icon(Icons.copy, size: 14),
+                  label: const Text('复制'),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 8),
+          LinkBox(text: text),
+        ],
       ),
-      trailing: link == null
-          ? null
-          : IconButton(
-              icon: const Icon(Icons.copy),
-              tooltip: '复制',
-              onPressed: onCopy,
-            ),
-      leading: disabled
-          ? const Icon(Icons.block, color: Colors.red)
-          : null,
     );
   }
 }
