@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../api/models.dart';
 import '../api/panel_api.dart';
+import '../widgets/panel_theme.dart';
 
 /// Settings / about: panel info, own password + rename (regular
 /// users), admin password, panel rename, alerts, logout.
@@ -56,7 +57,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
               controller: cur,
               decoration: const InputDecoration(
                 labelText: '当前密码',
-                border: OutlineInputBorder(),
               ),
               obscureText: true,
             ),
@@ -65,7 +65,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
               controller: next,
               decoration: const InputDecoration(
                 labelText: '新密码（至少 6 位）',
-                border: OutlineInputBorder(),
               ),
               obscureText: true,
             ),
@@ -105,7 +104,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
           controller: controller,
           decoration: const InputDecoration(
             labelText: '新用户名',
-            border: OutlineInputBorder(),
           ),
           autofocus: true,
         ),
@@ -146,7 +144,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
           controller: controller,
           decoration: const InputDecoration(
             labelText: '新密码（至少 6 位）',
-            border: OutlineInputBorder(),
           ),
           obscureText: true,
           autofocus: true,
@@ -185,7 +182,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
           controller: controller,
           decoration: const InputDecoration(
             labelText: '名称（1–32 个字符）',
-            border: OutlineInputBorder(),
           ),
           autofocus: true,
         ),
@@ -245,69 +241,106 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('设置')),
       body: ListView(
+        padding: const EdgeInsets.symmetric(vertical: 8),
         children: [
-          ListTile(
-            title: const Text('面板地址'),
-            subtitle: Text(widget.panelUrl),
-          ),
-          ListTile(
-            title: const Text('当前账号'),
-            subtitle: Text(
-              '${me.username}（${me.isAdmin ? '管理员' : '普通用户'}）',
+          PanelCard(
+            child: Column(
+              children: [
+                PanelRow(label: '面板地址', value: widget.panelUrl),
+                PanelRow(
+                  label: '当前账号',
+                  value:
+                      '${me.username}（${me.isAdmin ? '管理员' : '普通用户'}）',
+                ),
+                if (_panelName.isNotEmpty)
+                  PanelRow(
+                    label: '面板名称',
+                    valueWidget: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          _panelName,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            color: PanelColors.text,
+                          ),
+                        ),
+                        if (me.isAdmin) ...[
+                          const SizedBox(width: 8),
+                          OutlinedButton(
+                            onPressed: _busy ? null : _renamePanel,
+                            child: const Text('修改'),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+              ],
             ),
           ),
-          if (_panelName.isNotEmpty)
-            ListTile(
-              title: const Text('面板名称'),
-              subtitle: Text(_panelName),
-              trailing: me.isAdmin
-                  ? TextButton(
-                      onPressed: _busy ? null : _renamePanel,
-                      child: const Text('修改'),
-                    )
-                  : null,
+          if (!me.isAdmin &&
+              (me.allowPwChange || me.allowNameChange))
+            PanelCard(
+              child: Column(
+                children: [
+                  if (me.allowPwChange) ...[
+                    PanelActionButton(
+                      icon: Icons.lock,
+                      label: '修改密码',
+                      onTap: _busy ? null : _changeMyPassword,
+                    ),
+                  ],
+                  if (me.allowPwChange && me.allowNameChange)
+                    const SizedBox(height: 8),
+                  if (me.allowNameChange)
+                    PanelActionButton(
+                      icon: Icons.edit,
+                      label: '改名',
+                      onTap: _busy ? null : _renameMe,
+                    ),
+                ],
+              ),
             ),
-          const Divider(),
-          if (!me.isAdmin) ...[
-            if (me.allowPwChange)
-              ListTile(
-                leading: const Icon(Icons.lock),
-                title: const Text('修改密码'),
-                onTap: _busy ? null : _changeMyPassword,
-              ),
-            if (me.allowNameChange)
-              ListTile(
-                leading: const Icon(Icons.edit),
-                title: const Text('改名'),
-                onTap: _busy ? null : _renameMe,
-              ),
-          ],
           if (me.isAdmin)
-            ListTile(
-              leading: const Icon(Icons.lock),
-              title: const Text('修改管理员密码'),
-              onTap: _busy ? null : _changeAdminPassword,
-            ),
-          const Divider(),
-          const ListTile(
-            title: Text('关于'),
-            subtitle: Text(
-              '鼠鼠面板 App V1.1\n'
-              '配合鼠鼠面板使用，登录任意部署了鼠鼠面板的服务器。',
-            ),
-          ),
-          ListTile(
-            leading: Icon(
-              Icons.logout,
-              color: Theme.of(context).colorScheme.error,
-            ),
-            title: Text(
-              '退出登录',
-              style: TextStyle(
-                color: Theme.of(context).colorScheme.error,
+            PanelCard(
+              child: PanelActionButton(
+                icon: Icons.lock,
+                label: '修改管理员密码',
+                onTap: _busy ? null : _changeAdminPassword,
               ),
             ),
-            onTap: _busy ? null : _logout,
+          const PanelCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '关于',
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w600,
+                    color: PanelColors.text,
+                  ),
+                ),
+                SizedBox(height: 4),
+                Text(
+                  '鼠鼠面板 App V1.2.2\n'
+                  '配合鼠鼠面板使用，登录任意部署了鼠鼠面板的服务器。',
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: PanelColors.secondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            child: PanelActionButton(
+              icon: Icons.logout,
+              label: '退出登录',
+              danger: true,
+              onTap: _busy ? null : _logout,
+            ),
           ),
         ],
       ),
