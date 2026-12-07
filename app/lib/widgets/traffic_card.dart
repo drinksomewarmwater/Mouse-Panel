@@ -25,7 +25,6 @@ class TrafficCard extends StatelessWidget {
   final int certDaysLeft;
   final double alertThresholdPct;
   final double disableThresholdPct;
-  final String? updated;
 
   const TrafficCard({
     super.key,
@@ -44,7 +43,6 @@ class TrafficCard extends StatelessWidget {
     required this.certDaysLeft,
     required this.alertThresholdPct,
     required this.disableThresholdPct,
-    this.updated,
   });
 
   num get monthUsedBytes => monthRx + monthTx;
@@ -68,7 +66,6 @@ class TrafficCard extends StatelessWidget {
       certDaysLeft: d.nodeCertDaysLeft,
       alertThresholdPct: d.alertThresholdPct,
       disableThresholdPct: d.disableThresholdPct,
-      updated: d.updated,
     );
   }
 
@@ -112,6 +109,8 @@ class TrafficCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.w600,
@@ -128,16 +127,6 @@ class TrafficCard extends StatelessWidget {
                 label: 'HY2',
                 ok: hysteriaState == 'active',
               ),
-              if (updated != null) ...[
-                const SizedBox(width: 8),
-                Text(
-                  updated!,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    color: PanelColors.secondary,
-                  ),
-                ),
-              ],
             ],
           ),
           if (subtitle.isNotEmpty) ...[
@@ -178,6 +167,7 @@ class TrafficCard extends StatelessWidget {
                     ? '今日合计（$todayLabel）'
                     : '今日合计',
                 value: formatBytes(todayUsedBytes),
+                fullWidth: true,
               ),
             ],
           ),
