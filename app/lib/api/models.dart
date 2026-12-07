@@ -3,6 +3,29 @@ library;
 /// (api/mouse-panel-api.py). Field names follow the JSON the API returns.
 /// All byte counts are raw bytes; the UI formats them as GB/MB.
 
+/// The users list (/api/admin/users) returns raw SQLite INTEGERs (0/1) for
+/// boolean columns (enabled, pw_set, allow_pw_change, allow_name_change),
+/// while /api/me already converts them to real bools. Accept both, so a
+/// strict `as bool?` cast never crashes the page again.
+bool? parseApiBool(dynamic v) {
+  if (v == null) return null;
+  if (v is bool) return v;
+  if (v is num) return v != 0;
+  if (v is String) {
+    final s = v.toLowerCase();
+    return s == '1' || s == 'true' || s == 'yes';
+  }
+  return null;
+}
+
+/// parse_disabled() returns a reason string ("over_limit") or null.
+/// Any non-null value means the user is disabled on that server.
+bool? parseDisabledFlag(dynamic v) {
+  if (v == null) return null;
+  if (v is bool) return v;
+  return true;
+}
+
 /// Logged-in identity from GET /api/me.
 class Me {
   final String username;
@@ -26,10 +49,10 @@ class Me {
   factory Me.fromJson(Map<String, dynamic> j) => Me(
         username: (j['username'] ?? '') as String,
         role: (j['role'] ?? 'user') as String,
-        enabled: (j['enabled'] as bool?) ?? true,
+        enabled: parseApiBool(j['enabled']) ?? true,
         disabledReason: j['disabled_reason'] as String?,
-        allowPwChange: (j['allow_pw_change'] as bool?) ?? true,
-        allowNameChange: (j['allow_name_change'] as bool?) ?? true,
+        allowPwChange: parseApiBool(j['allow_pw_change']) ?? true,
+        allowNameChange: parseApiBool(j['allow_name_change']) ?? true,
       );
 }
 
@@ -71,7 +94,7 @@ class ServerEntry {
         host: j['host'] as String?,
         port: (j['port'] as num?)?.toInt(),
         quotaGb: (j['quota_gb'] as num?)?.toDouble(),
-        hop: (j['hop'] as bool?) ?? true,
+        hop: parseApiBool(j['hop']) ?? true,
       );
 }
 
@@ -239,7 +262,7 @@ class UserServerLink {
         name: (j['name'] ?? '') as String,
         link: j['link'] as String?,
         vlessLink: j['vless_link'] as String?,
-        disabled: j['disabled'] as bool?,
+        disabled: parseDisabledFlag(j['disabled']),
       );
 }
 
@@ -370,7 +393,7 @@ class PanelUser {
     final disabled = <String, bool?>{};
     final rawDisabled = (j['disabled'] as Map<String, dynamic>?) ?? {};
     rawDisabled.forEach((k, v) {
-      disabled[k] = v as bool?;
+      disabled[k] = parseDisabledFlag(v);
     });
     UserUsage? usage;
     if (j['month_total'] != null || j['today_total'] != null) {
@@ -383,14 +406,14 @@ class PanelUser {
       limitGb: (j['limit_gb'] as num?)?.toDouble(),
       limits: limits,
       disabled: disabled,
-      enabled: (j['enabled'] as bool?) ?? true,
+      enabled: parseApiBool(j['enabled']) ?? true,
       disabledReason: j['disabled_reason'] as String?,
       createdAt: j['created_at'] as String?,
-      pwSet: (j['pw_set'] as bool?) ?? false,
+      pwSet: parseApiBool(j['pw_set']) ?? false,
       vlessUuid: j['vless_uuid'] as String?,
       vlessPort: (j['vless_port'] as num?)?.toInt(),
-      allowPwChange: (j['allow_pw_change'] as bool?) ?? true,
-      allowNameChange: (j['allow_name_change'] as bool?) ?? true,
+      allowPwChange: parseApiBool(j['allow_pw_change']) ?? true,
+      allowNameChange: parseApiBool(j['allow_name_change']) ?? true,
       expiresAt: (j['expires_at'] as num?)?.toInt(),
       usage: usage,
     );
@@ -418,7 +441,7 @@ class AlertsConfig {
   });
 
   factory AlertsConfig.fromJson(Map<String, dynamic> j) => AlertsConfig(
-        telegramConfigured: (j['telegram_configured'] as bool?) ?? false,
+        telegramConfigured: parseApiBool(j['telegram_configured']) ?? false,
         telegramBotTokenMasked:
             (j['telegram_bot_token_masked'] ?? '') as String,
         telegramChatId: (j['telegram_chat_id'] ?? '') as String,
