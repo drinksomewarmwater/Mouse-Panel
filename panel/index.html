@@ -64,14 +64,14 @@
   #add-user-err { color: #f87171; font-size: 13px; margin-bottom: 12px; min-height: 0; }
   #add-user-err:not(:empty) { margin-bottom: 12px; }
   /* ---- 服务器设置二级弹窗（单个 VPS / 流量预警 / 运行日志）：字段纵向排布 ---- */
-  #srv-fields .confirm-modal-field, #alerts-fields .confirm-modal-field, #logs-fields .confirm-modal-field { margin-bottom: 14px; }
-  #srv-fields .confirm-modal-field:last-child, #alerts-fields .confirm-modal-field:last-child, #logs-fields .confirm-modal-field:last-child { margin-bottom: 18px; }
-  #srv-fields .confirm-modal-field.checkbox-field { display: flex; align-items: center; gap: 8px; }
-  #srv-fields .confirm-modal-field.checkbox-field label { margin: 0; color: #c7d0db; font-size: 14px; }
-  #srv-fields .confirm-modal-field.checkbox-field input { width: auto; padding: 0; background: none; border: none; }
-  #srv-fields label, #alerts-fields label, #logs-fields label { display: block; color: #8b98a5; font-size: 13px; margin: 0 0 6px; }
-  #srv-fields input, #alerts-fields input, #logs-fields input { display: block; width: 100%; background: #0b0f14; border: 1px solid #2a3444; border-radius: 8px; color: #e6e6e6; padding: 10px 12px; font-size: 14px; box-sizing: border-box; }
-  #srv-fields .hint, #alerts-fields .hint, #logs-fields .hint { margin-bottom: 14px; }
+  #srv-fields .confirm-modal-field, #alerts-fields .confirm-modal-field, #logs-fields .confirm-modal-field, #subconvert-fields .confirm-modal-field { margin-bottom: 14px; }
+  #srv-fields .confirm-modal-field:last-child, #alerts-fields .confirm-modal-field:last-child, #logs-fields .confirm-modal-field:last-child, #subconvert-fields .confirm-modal-field:last-child { margin-bottom: 18px; }
+  #srv-fields .confirm-modal-field.checkbox-field, #subconvert-fields .confirm-modal-field.checkbox-field { display: flex; align-items: center; gap: 8px; }
+  #srv-fields .confirm-modal-field.checkbox-field label, #subconvert-fields .confirm-modal-field.checkbox-field label { margin: 0; color: #c7d0db; font-size: 14px; }
+  #srv-fields .confirm-modal-field.checkbox-field input, #subconvert-fields .confirm-modal-field.checkbox-field input { width: auto; padding: 0; background: none; border: none; }
+  #srv-fields label, #alerts-fields label, #logs-fields label, #subconvert-fields label { display: block; color: #8b98a5; font-size: 13px; margin: 0 0 6px; }
+  #srv-fields input, #alerts-fields input, #logs-fields input, #subconvert-fields input { display: block; width: 100%; background: #0b0f14; border: 1px solid #2a3444; border-radius: 8px; color: #e6e6e6; padding: 10px 12px; font-size: 14px; box-sizing: border-box; }
+  #srv-fields .hint, #alerts-fields .hint, #logs-fields .hint, #subconvert-fields .hint { margin-bottom: 14px; }
   #srv-del-btn, #alerts-modal .danger { margin-right: auto; }
   .toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%) translateY(20px); z-index: 100; background: rgba(26, 34, 48, 0.95); border: 1px solid rgba(42, 52, 68, 0.9); color: #e6e6e6; font-size: 14px; line-height: 1.5; padding: 12px 18px; border-radius: 12px; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5); max-width: calc(100vw - 48px); opacity: 0; visibility: hidden; transition: opacity .25s ease, transform .25s ease, visibility .25s ease; pointer-events: none; }
   .toast.show { opacity: 1; visibility: visible; transform: translateX(-50%) translateY(0); }
@@ -666,6 +666,7 @@
     <ul class="version-list">
       <li>订阅转换设置：管理页新增「订阅转换设置」，可填转换后端地址并选配置文件模板（ACL4SSR 默认版 / 多国分组 / 精简版 / 全分组等 17 个模板，或自定义链接）；填好后复制出来的订阅链接就是转换后的链接，App 里显示的也跟着变；后端留空就是现状，不转换</li>
       <li>转换链接固定为 Clash 格式；转换后 Clash 里剩余流量的显示可能丢失，须实测</li>
+      <li>订阅短链：订阅转换设置里新增「是否使用短链」打勾选项，勾选后复制出来的订阅链接换成短链（面板域名 /s/短码，打开会跳转到完整订阅链接），完整链接不再显示；不勾选则正常输出完整链接；每位用户可在用户管理里重新生成自己的短码</li>
     </ul>
     <div style="margin-bottom:18px;"><a class="version-link" href="https://github.com/drinksomewarmwater/Mouse-Panel" target="_blank" rel="noopener">GitHub 项目：drinksomewarmwater/Mouse-Panel ↗</a></div>
     <div style="margin-bottom:18px;"><a class="version-link" data-apk-link href="https://github.com/drinksomewarmwater/Mouse-Panel/releases/latest" target="_blank" rel="noopener">下载 Android App（APK）↗</a></div>
@@ -733,7 +734,8 @@
       <div class="confirm-modal-field"><label>转换后端（留空 = 不转换）</label><input id="sc-backend" type="text" placeholder="比如 https://sub.example.com" autocomplete="off"></div>
       <div class="confirm-modal-field"><label>配置文件模板</label><button type="button" class="log-range-btn" id="sc-template-btn"><span id="sc-template-label">不指定（用后端默认规则）</span><span class="log-range-caret">▾</span></button></div>
       <div class="confirm-modal-field" id="sc-custom-wrap" style="display:none;"><label>自定义配置文件链接</label><input id="sc-custom-url" type="text" placeholder="https://…/*.ini" autocomplete="off"></div>
-      <div class="hint">只改复制出来的订阅链接：后端地址 + 原订阅地址 + 配置文件拼成转换链接，Clash 导入后按模板分组；后端留空就是现状。转换后端须能直接访问面板地址；转换后 Clash 里剩余流量的显示可能丢失，须实测。注意：转换链接固定为 Clash 格式，其他客户端导入同一链接会拿到 Clash 配置。</div>
+      <div class="confirm-modal-field checkbox-field"><input id="sc-short-link" type="checkbox"><label for="sc-short-link">是否使用短链</label></div>
+      <div class="hint">只改复制出来的订阅链接：后端地址 + 原订阅地址 + 配置文件拼成转换链接，Clash 导入后按模板分组；后端留空就是现状。转换后端须能直接访问面板地址；转换后 Clash 里剩余流量的显示可能丢失，须实测。注意：转换链接固定为 Clash 格式，其他客户端导入同一链接会拿到 Clash 配置。勾选「是否使用短链」后，复制出来的订阅链接换成短链（面板域名 /s/短码，打开会跳转到完整订阅链接），完整链接不再显示；不勾选则正常输出完整链接。</div>
     </div>
     <div class="confirm-modal-btns">
       <button class="ghost" id="subconvert-cancel-btn">取消</button>
@@ -2239,6 +2241,7 @@ function showSubconvertModal(btn) {
       document.getElementById('sc-backend').value = d.subconvert_backend || '';
       scTemplateVal = d.subconvert_template || '';
       document.getElementById('sc-custom-url').value = d.subconvert_custom_url || '';
+      document.getElementById('sc-short-link').checked = !!d.subconvert_use_short_link;
       var box = document.getElementById('sc-template-opts');
       box.innerHTML = '';
       var all = [{ key: '', label: '不指定（用后端默认规则）' }].concat(scTemplates).concat([{ key: 'custom', label: '自定义' }]);
@@ -2288,7 +2291,7 @@ function saveSubconvert(btn) {
   if (backend && !/^https?:\/\/.+/.test(backend)) { showToast('转换后端须为 http(s) 地址。', true); return; }
   if (scTemplateVal === 'custom' && customUrl && !/^https?:\/\/.+/.test(customUrl)) { showToast('自定义配置文件链接须为 http(s) 地址。', true); return; }
   btn.disabled = true;
-  fetch('/api/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subconvert_backend: backend, subconvert_template: scTemplateVal, subconvert_custom_url: customUrl }) })
+  fetch('/api/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subconvert_backend: backend, subconvert_template: scTemplateVal, subconvert_custom_url: customUrl, subconvert_use_short_link: document.getElementById('sc-short-link').checked }) })
     .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
     .then(function (res) {
       btn.disabled = false;
@@ -3543,6 +3546,21 @@ function copySubLink(username, btn) {
     })
     .catch(function (e) { showToast('获取订阅链接失败：' + e.message, true); });
 }
+/* ---- 重新生成一位用户的短链：旧短链立即失效，新短链打到 toast 里
+   （短链只在「是否使用短链」勾选时才会被复制出来）。 ---- */
+function regenShortLink(username, btn) {
+  btn.disabled = true;
+  fetch('/api/admin/users/' + encodeURIComponent(username) + '/shortlink', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+    .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+    .then(function (res) {
+      btn.disabled = false;
+      if (!res.ok || !res.d.short_url) throw new Error((res.d && res.d.error) || '重新生成失败');
+      copyStr(res.d.short_url, btn, function (ok) {
+        showToast(ok ? '已换成新短链并复制：' + res.d.short_url : '新短链：' + res.d.short_url, !ok);
+      });
+    })
+    .catch(function (e) { btn.disabled = false; showToast('重新生成短链失败：' + e.message, true); });
+}
 /* ---- 用户页一键复制订阅链接：取自己的公开订阅地址（/sub/<token>），
    与管理员的复制订阅同一个链接：按客户端自适应格式，Clash 导入后
    可在订阅条目上看到剩余流量。只返回登录者自己的链接。 ---- */
@@ -3605,7 +3623,7 @@ function loadUsers() {
         // 管理员的每月上限与本月已用也按普通用户（公用）的格式：每台服务器各一行。
         var aLimHtml = svLimitLines(admin.limits || {});
         var aMonthHtml = svMonthLines(admin.servers || {});
-        html += '<tr><td data-label="用户名">' + esc(admin.username) + '</td><td data-label="权限">管理员</td><td data-label="每月上限">' + aLimHtml + '</td><td data-label="本月已用">' + aMonthHtml + '</td><td data-label="今日">' + fmtAuto(admin.today_total || 0) + '</td><td data-label="状态">正常</td><td data-label="到期时间">永久</td><td data-label="订阅"><button class="small ghost" onclick="copySubLink(\'' + esc(admin.username) + '\', this)">复制订阅</button></td>'
+        html += '<tr><td data-label="用户名">' + esc(admin.username) + '</td><td data-label="权限">管理员</td><td data-label="每月上限">' + aLimHtml + '</td><td data-label="本月已用">' + aMonthHtml + '</td><td data-label="今日">' + fmtAuto(admin.today_total || 0) + '</td><td data-label="状态">正常</td><td data-label="到期时间">永久</td><td data-label="订阅"><button class="small ghost" onclick="copySubLink(\'' + esc(admin.username) + '\', this)">复制订阅</button> <button class="small ghost" onclick="regenShortLink(\'' + esc(admin.username) + '\', this)">换短链</button></td>'
           + '<td class="acts"><div class="acts-grid"><button class="small ghost" onclick="showAdminManageModal(this)">管理</button></div></td></tr>';
       }
       users.forEach(function(x){
@@ -3616,7 +3634,7 @@ function loadUsers() {
         var overAny = svOverAny(lim, sv);
         var pending = x.disabled_reason === 'pending_setup' || !x.pw_set;
         var st = userStatus(x, overAny, pending);
-        html += '<tr><td data-label="用户名">' + esc(x.username) + '</td><td data-label="权限">用户</td><td data-label="每月上限">' + limHtml + '</td><td data-label="本月已用">' + monthHtml + '</td><td data-label="今日" class="nowrap">' + fmtAuto(x.today_total || 0) + '</td><td data-label="状态" class="nowrap' + (st.cls ? ' bad' : '') + '">' + st.text + '</td><td data-label="到期时间" class="nowrap">' + expiryCell(x) + '</td><td data-label="订阅"><button class="small ghost" onclick="copySubLink(\'' + esc(x.username) + '\', this)">复制订阅</button></td>'
+        html += '<tr><td data-label="用户名">' + esc(x.username) + '</td><td data-label="权限">用户</td><td data-label="每月上限">' + limHtml + '</td><td data-label="本月已用">' + monthHtml + '</td><td data-label="今日" class="nowrap">' + fmtAuto(x.today_total || 0) + '</td><td data-label="状态" class="nowrap' + (st.cls ? ' bad' : '') + '">' + st.text + '</td><td data-label="到期时间" class="nowrap">' + expiryCell(x) + '</td><td data-label="订阅"><button class="small ghost" onclick="copySubLink(\'' + esc(x.username) + '\', this)">复制订阅</button> <button class="small ghost" onclick="regenShortLink(\'' + esc(x.username) + '\', this)">换短链</button></td>'
           + '<td class="acts"><div class="acts-grid">'
           + '<button class="small ghost" onclick="showPermModal(\'' + esc(x.username) + '\', this)">管理</button>'
           + '<button class="small danger" onclick="delUser(\'' + esc(x.username) + '\', this)">删除</button>'
