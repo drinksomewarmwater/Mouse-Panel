@@ -164,6 +164,7 @@ def load_config():
         "subconvert_backend": backend,
         "subconvert_template": template,
         "subconvert_custom_url": custom_url,
+        "subconvert_use_short_link": bool(d.get("subconvert_use_short_link")),
         "subconvert_templates": [
             {"key": k, "label": v[0], "url": v[1]}
             for k, v in SUBCONVERT_TEMPLATES.items()
@@ -171,7 +172,7 @@ def load_config():
     }
 
 
-# --- subscription conversion (V1.2.3) ---
+# --- subscription conversion (V1.2.3) + short links (V1.2.3) ---
 # Optional subconverter link wrapping for the subscription URLs the panel
 # hands out. The admin sets a conversion backend (a subconverter-compatible
 # service, e.g. a sublink Worker) plus a Clash remote-config template in
@@ -183,6 +184,14 @@ def load_config():
 # list (detect_sub_format only special-cases clash/meta/mihomo and
 # sing-box UAs). The converted link is Clash-targeted (target=clash), so a
 # non-Clash client importing the same link gets Clash YAML.
+# Short links: when subconvert_use_short_link is on, the sub_url handed
+# out is {proto}://{host}/s/<code> instead of the full link, and the full
+# link is never displayed. GET /s/<code> 302-redirects (never 301, so a
+# changed conversion setting is not cached) to the user's CURRENT full
+# link, resolved at request time (native /sub/<token>, or the converted
+# backend URL when conversion is configured). The code is per-user, 8
+# random URL-safe alphanumerics, stored in users.short_code, generated
+# lazily on first need; the admin can regenerate one per user.
 SUBCONVERT_TEMPLATES = {
     # key: (dropdown label, remote config URL). ACL4SSR Clash remote
     # configs (public); all verified present 2026-12-11.
@@ -237,6 +246,29 @@ def converted_sub_url(raw_sub_url):
         q.append(("config", config_url))
     q.append(("emoji", "true"))
     return backend + "/sub?" + urllib.parse.urlencode(q)
+
+
+def full_sub_url(username, proto, host):
+    """The user's CURRENT full subscription link: the raw /sub/<token>
+    URL, wrapped in the converted link when conversion is configured.
+    Returns None when the user does not exist (no token)."""
+    token = get_or_create_sub_token(username)
+    if not token:
+        return None
+    return converted_sub_url("%s://%s/sub/%s" % (proto, host, token))
+
+
+def public_sub_url(username, proto, host):
+    """The subscription link the panel hands out for a user: the short
+    link ({proto}://{host}/s/<code>) when the short-link toggle is on,
+    otherwise the full link. The short-link base is derived from the
+    request (proto/host) exactly like the full link's base — never
+    hardcoded. Returns None when the user does not exist."""
+    if load_config().get("subconvert_use_short_link"):
+        code = get_or_create_short_code(username)
+        if code:
+            return "%s://%s/s/%s" % (proto, host, code)
+    return full_sub_url(username, proto, host)
 
 
 def telegram_prefix():
@@ -637,6 +669,7 @@ def ensure_user_columns():
         # still load, but it is never read or written anymore.
         ("hop", "ALTER TABLE users ADD COLUMN hop INTEGER NOT NULL DEFAULT 1"),
         ("sub_token", "ALTER TABLE users ADD COLUMN sub_token TEXT"),
+        ("short_code", "ALTER TABLE users ADD COLUMN short_code TEXT"),
     ]:
         if col not in cols:
             conn.execute(ddl)
@@ -1250,6 +1283,95 @@ def regenerate_sub_token(username):
     conn.commit()
     conn.close()
     return token
+
+
+# --- subscription short links (V1.2.3) ---
+# Per-user short code for GET /s/<code>, which 302-redirects to the
+# user's current full subscription link. 8 random URL-safe alphanumerics
+# (~46 bits of entropy: too long to guess casually, still short to copy).
+# Generated lazily on first need; uniqueness is enforced across users.
+_SHORT_CODE_ALPHABET = (
+    "abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789"
+)
+
+
+def _new_short_code():
+    return "".join(secrets.choice(_SHORT_CODE_ALPHABET) for _ in range(8))
+
+
+def get_or_create_short_code(username):
+    """Return the user's short code, creating one if needed.
+    Returns None when the user does not exist."""
+    ensure_user_columns()
+    conn = db()
+    row = conn.execute(
+        "SELECT short_code FROM users WHERE username=?", (username,)
+    ).fetchone()
+    if row is None:
+        conn.close()
+        return None
+    if row["short_code"]:
+        conn.close()
+        return row["short_code"]
+    for _ in range(20):
+        code = _new_short_code()
+        clash = conn.execute(
+            "SELECT username FROM users WHERE short_code=?", (code,)
+        ).fetchone()
+        if clash is None:
+            break
+    else:
+        conn.close()
+        return None
+    conn.execute(
+        "UPDATE users SET short_code=? WHERE username=?", (code, username)
+    )
+    conn.commit()
+    conn.close()
+    return code
+
+
+def get_user_by_short_code(code):
+    """Look up a user by short code. Returns the user row dict or None
+    (also None for a malformed code)."""
+    if not code or not re.fullmatch(r"[A-Za-z0-9]{8,}", code):
+        return None
+    ensure_user_columns()
+    conn = db()
+    row = conn.execute(
+        "SELECT * FROM users WHERE short_code=?", (code,)
+    ).fetchone()
+    conn.close()
+    return dict(row) if row else None
+
+
+def regenerate_short_code(username):
+    """Force a fresh short code for a user, so the OLD short link stops
+    working. Returns the new code, or None when the user does not exist."""
+    ensure_user_columns()
+    conn = db()
+    row = conn.execute(
+        "SELECT username FROM users WHERE username=?", (username,)
+    ).fetchone()
+    if row is None:
+        conn.close()
+        return None
+    for _ in range(20):
+        code = _new_short_code()
+        clash = conn.execute(
+            "SELECT username FROM users WHERE short_code=?", (code,)
+        ).fetchone()
+        if clash is None:
+            break
+    else:
+        conn.close()
+        return None
+    conn.execute(
+        "UPDATE users SET short_code=? WHERE username=?", (code, username)
+    )
+    conn.commit()
+    conn.close()
+    return code
 
 
 def subscription_links(username):
@@ -2113,6 +2235,37 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 self._text(404, "not found\n")
             return
+        m = re.fullmatch(r"/s/([A-Za-z0-9]{8,})", p)
+        if m:
+            # Public short link: 302-redirects to the user's CURRENT full
+            # subscription link, resolved at request time (native
+            # /sub/<token>, or the converted backend URL when conversion
+            # is configured). 302, not 301: a changed conversion setting
+            # must not be cached by the client. Unknown code or a
+            # disabled user gets 404; the code is never echoed back.
+            # The redirect target is always the FULL link (never the
+            # short link itself) so this can never loop back here.
+            try:
+                usr = get_user_by_short_code(m.group(1))
+                if not usr or not usr.get("enabled"):
+                    self._text(404, "not found\n")
+                    return
+                proto = self.headers.get("X-Forwarded-Proto") or "https"
+                host = self.headers.get("Host") or "localhost"
+                target = full_sub_url(usr["username"], proto, host)
+                if not target:
+                    self._text(404, "not found\n")
+                    return
+                body = ("Found: " + target + "\n").encode()
+                self.send_response(302)
+                self.send_header("Location", target)
+                self.send_header("Content-Type", "text/plain; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+            except Exception:
+                self._text(404, "not found\n")
+            return
         if p == "/api/me":
             me = self._me()
             if not me:
@@ -2234,10 +2387,12 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(500, {"error": str(e)})
             return
         if p == "/api/user/sub":
-            # The caller's OWN subscription URL (/sub/<token>), for the
-            # user page's one-click copy button. Unlike the admin
-            # endpoint this takes no username: a regular user can only
-            # ever get their own token, never another user's.
+            # The caller's OWN subscription URL, for the user page's
+            # one-click copy button. Unlike the admin endpoint this
+            # takes no username: a regular user can only ever get their
+            # own link, never another user's. When the short-link
+            # toggle is on this is the short link (/s/<code>); the
+            # full link is then never shown.
             me = self._require()
             if not me:
                 return
@@ -2246,13 +2401,13 @@ class Handler(BaseHTTPRequestHandler):
                                  "disabled_reason": me["disabled_reason"]})
                 return
             try:
-                token = get_or_create_sub_token(me["username"])
-                if not token:
-                    self._json(404, {"error": "用户不存在"})
-                    return
                 proto = self.headers.get("X-Forwarded-Proto") or "https"
                 host = self.headers.get("Host") or "localhost"
-                self._json(200, {"sub_url": converted_sub_url("%s://%s/sub/%s" % (proto, host, token))})
+                url = public_sub_url(me["username"], proto, host)
+                if not url:
+                    self._json(404, {"error": "用户不存在"})
+                    return
+                self._json(200, {"sub_url": url})
             except Exception as e:
                 self._json(500, {"error": str(e)})
             return
@@ -2273,16 +2428,18 @@ class Handler(BaseHTTPRequestHandler):
                 return
             username = unquote(m.group(1))
             try:
-                token = get_or_create_sub_token(username)
-                if not token:
-                    self._json(404, {"error": "用户不存在"})
-                    return
                 # The panel sits behind Caddy (HTTPS); X-Forwarded-Proto
                 # carries the public scheme. The Host header gives the
                 # public host, so the URL works from the panel domain.
+                # Short-link toggle on -> the short link; the full link
+                # is then never shown.
                 proto = self.headers.get("X-Forwarded-Proto") or "https"
                 host = self.headers.get("Host") or "localhost"
-                self._json(200, {"sub_url": converted_sub_url("%s://%s/sub/%s" % (proto, host, token))})
+                url = public_sub_url(username, proto, host)
+                if not url:
+                    self._json(404, {"error": "用户不存在"})
+                    return
+                self._json(200, {"sub_url": url})
             except Exception as e:
                 self._json(500, {"error": str(e)})
             return
@@ -2764,6 +2921,15 @@ class Handler(BaseHTTPRequestHandler):
                             return
                         raw["subconvert_custom_url"] = custom_url
                         changed = True
+                    if "subconvert_use_short_link" in body:
+                        # Global short-link toggle: accept JSON bools as
+                        # well as 1/0 and "true"/"false" (the web panel
+                        # sends a bool; be liberal anyway).
+                        v = body.get("subconvert_use_short_link")
+                        if isinstance(v, str):
+                            v = v.strip().lower() in ("1", "true", "yes", "on")
+                        raw["subconvert_use_short_link"] = bool(v)
+                        changed = True
                     if not changed:
                         self._json(400, {"error": "没有可保存的字段"})
                         return
@@ -3016,6 +3182,27 @@ class Handler(BaseHTTPRequestHandler):
                     self._json(200, {"ok": True})
                 except Exception as e:
                     self._json(500, {"ok": False, "error": str(e)})
+            return
+        m = re.fullmatch(r"/api/admin/users/([^/]+)/shortlink", p)
+        if m:
+            # Regenerate one user's short code (admin only): the OLD
+            # short link stops working at once. Returns the new short
+            # link (same request-derived base as sub_url).
+            if not self._require(admin_only=True):
+                return
+            username = unquote(m.group(1))
+            try:
+                with LOCK:
+                    code = regenerate_short_code(username)
+                if not code:
+                    self._json(404, {"error": "用户不存在"})
+                    return
+                proto = self.headers.get("X-Forwarded-Proto") or "https"
+                host = self.headers.get("Host") or "localhost"
+                self._json(200, {"ok": True,
+                                 "short_url": "%s://%s/s/%s" % (proto, host, code)})
+            except Exception as e:
+                self._json(500, {"error": str(e)})
             return
         m = re.fullmatch(r"/api/admin/users/([^/]+)/(password|limit|enable|expiry|rename)", p)
         if m:
