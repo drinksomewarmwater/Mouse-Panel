@@ -147,8 +147,96 @@ def save_json(path, obj):
 
 def load_config():
     d = load_json(CONFIG_PATH, {})
-    name = (d.get("panel_name") or "").strip() if isinstance(d, dict) else ""
-    return {"panel_name": name if name else DEFAULT_PANEL_NAME}
+    if not isinstance(d, dict):
+        d = {}
+    name = d.get("panel_name")
+    name = name.strip() if isinstance(name, str) else ""
+    backend = d.get("subconvert_backend")
+    backend = backend.strip() if isinstance(backend, str) else ""
+    template = d.get("subconvert_template")
+    template = template.strip() if isinstance(template, str) else ""
+    if template and template != "custom" and template not in SUBCONVERT_TEMPLATES:
+        template = ""
+    custom_url = d.get("subconvert_custom_url")
+    custom_url = custom_url.strip() if isinstance(custom_url, str) else ""
+    return {
+        "panel_name": name if name else DEFAULT_PANEL_NAME,
+        "subconvert_backend": backend,
+        "subconvert_template": template,
+        "subconvert_custom_url": custom_url,
+        "subconvert_templates": [
+            {"key": k, "label": v[0], "url": v[1]}
+            for k, v in SUBCONVERT_TEMPLATES.items()
+        ],
+    }
+
+
+# --- subscription conversion (V1.2.3) ---
+# Optional subconverter link wrapping for the subscription URLs the panel
+# hands out. The admin sets a conversion backend (a subconverter-compatible
+# service, e.g. a sublink Worker) plus a Clash remote-config template in
+# the admin page; when set, /api/user/sub and /api/admin/users/<u>/sub
+# return the converted link instead of the raw /sub/<token> URL. Empty
+# backend = no conversion (current behavior). /sub/<token> itself always
+# serves the panel-native subscription: it is the backend's input, and the
+# backend fetches it with UA "subconverter", which gets the plain-text node
+# list (detect_sub_format only special-cases clash/meta/mihomo and
+# sing-box UAs). The converted link is Clash-targeted (target=clash), so a
+# non-Clash client importing the same link gets Clash YAML.
+SUBCONVERT_TEMPLATES = {
+    # key: (dropdown label, remote config URL). ACL4SSR Clash remote
+    # configs (public); all verified present 2026-12-11.
+    "ACL4SSR_Online": ("默认版 分组比较全", "https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/master/Clash/config/ACL4SSR_Online.ini"),
+    "ACL4SSR_Online_AdblockPlus": ("更多去广告", "https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/master/Clash/config/ACL4SSR_Online_AdblockPlus.ini"),
+    "ACL4SSR_Online_MultiCountry": ("多国分组", "https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/master/Clash/config/ACL4SSR_Online_MultiCountry.ini"),
+    "ACL4SSR_Online_NoAuto": ("无自动测速", "https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/master/Clash/config/ACL4SSR_Online_NoAuto.ini"),
+    "ACL4SSR_Online_NoReject": ("无广告拦截规则", "https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/master/Clash/config/ACL4SSR_Online_NoReject.ini"),
+    "ACL4SSR_Online_Mini": ("精简版", "https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/master/Clash/config/ACL4SSR_Online_Mini.ini"),
+    "ACL4SSR_Online_Mini_AdblockPlus": ("精简版 更多去广告", "https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/master/Clash/config/ACL4SSR_Online_Mini_AdblockPlus.ini"),
+    "ACL4SSR_Online_Mini_NoAuto": ("精简版 不带自动测速", "https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/master/Clash/config/ACL4SSR_Online_Mini_NoAuto.ini"),
+    "ACL4SSR_Online_Mini_Fallback": ("精简版 带故障转移", "https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/master/Clash/config/ACL4SSR_Online_Mini_Fallback.ini"),
+    "ACL4SSR_Online_Mini_MultiMode": ("精简版 自动测速、故障转移、负载均衡", "https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/master/Clash/config/ACL4SSR_Online_Mini_MultiMode.ini"),
+    "ACL4SSR_Online_Mini_MultiCountry": ("精简版 带港美日国家", "https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/master/Clash/config/ACL4SSR_Online_Mini_MultiCountry.ini"),
+    "ACL4SSR_Online_Full": ("全分组 重度用户使用", "https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/master/Clash/config/ACL4SSR_Online_Full.ini"),
+    "ACL4SSR_Online_Full_MultiMode": ("全分组 多模式 重度用户使用", "https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/master/Clash/config/ACL4SSR_Online_Full_MultiMode.ini"),
+    "ACL4SSR_Online_Full_NoAuto": ("全分组 无自动测速 重度用户使用", "https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/master/Clash/config/ACL4SSR_Online_Full_NoAuto.ini"),
+    "ACL4SSR_Online_Full_AdblockPlus": ("全分组 更多去广告 重度用户使用", "https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/master/Clash/config/ACL4SSR_Online_Full_AdblockPlus.ini"),
+    "ACL4SSR_Online_Full_Netflix": ("全分组 奈飞全量 重度用户使用", "https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/master/Clash/config/ACL4SSR_Online_Full_Netflix.ini"),
+    "ACL4SSR_Online_Full_Google": ("全分组 谷歌全量 重度用户使用", "https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/master/Clash/config/ACL4SSR_Online_Full_Google.ini"),
+}
+
+
+def _valid_http_url(s):
+    """True when s is an http(s) URL with a host (and a sane length)."""
+    if not s or len(s) > 512:
+        return False
+    try:
+        u = urllib.parse.urlsplit(s)
+    except Exception:
+        return False
+    return u.scheme in ("http", "https") and bool(u.netloc)
+
+
+def converted_sub_url(raw_sub_url):
+    """Wrap a raw /sub/<token> URL in the configured subconverter link,
+    or return it unchanged when conversion is not configured (no backend).
+    Standard subconverter protocol: {backend}/sub?target=clash&url=<raw>
+    &config=<template>&emoji=true (sublink Workers speak it too)."""
+    cfg = load_config()
+    backend = (cfg.get("subconvert_backend") or "").rstrip("/")
+    if not backend:
+        return raw_sub_url
+    template = cfg.get("subconvert_template") or ""
+    config_url = ""
+    if template == "custom":
+        config_url = cfg.get("subconvert_custom_url") or ""
+    elif template in SUBCONVERT_TEMPLATES:
+        config_url = SUBCONVERT_TEMPLATES[template][1]
+    q = [("target", "clash"), ("url", raw_sub_url)]
+    if config_url:
+        q.append(("config", config_url))
+    q.append(("emoji", "true"))
+    return backend + "/sub?" + urllib.parse.urlencode(q)
 
 
 def telegram_prefix():
@@ -2164,7 +2252,7 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 proto = self.headers.get("X-Forwarded-Proto") or "https"
                 host = self.headers.get("Host") or "localhost"
-                self._json(200, {"sub_url": "%s://%s/sub/%s" % (proto, host, token)})
+                self._json(200, {"sub_url": converted_sub_url("%s://%s/sub/%s" % (proto, host, token))})
             except Exception as e:
                 self._json(500, {"error": str(e)})
             return
@@ -2194,7 +2282,7 @@ class Handler(BaseHTTPRequestHandler):
                 # public host, so the URL works from the panel domain.
                 proto = self.headers.get("X-Forwarded-Proto") or "https"
                 host = self.headers.get("Host") or "localhost"
-                self._json(200, {"sub_url": "%s://%s/sub/%s" % (proto, host, token)})
+                self._json(200, {"sub_url": converted_sub_url("%s://%s/sub/%s" % (proto, host, token))})
             except Exception as e:
                 self._json(500, {"error": str(e)})
             return
@@ -2632,14 +2720,55 @@ class Handler(BaseHTTPRequestHandler):
             if not self._require(admin_only=True):
                 return
             body = self._read_json()
-            name = (body.get("panel_name") or "").strip()
-            if not name or len(name) > 32:
-                self._json(400, {"error": "面板名称须为 1–32 个字符"})
+            if not isinstance(body, dict):
+                self._json(400, {"error": "请求体须为 JSON 对象"})
                 return
             with LOCK:
                 try:
-                    save_json(CONFIG_PATH, {"panel_name": name})
-                    self._json(200, {"ok": True, "panel_name": name})
+                    # Merge into the stored dict: a save of one section
+                    # must never wipe the others (panel name vs.
+                    # subscription conversion).
+                    raw = load_json(CONFIG_PATH, {})
+                    if not isinstance(raw, dict):
+                        raw = {}
+                    changed = False
+                    if "panel_name" in body:
+                        name = body.get("panel_name")
+                        name = name.strip() if isinstance(name, str) else ""
+                        if not name or len(name) > 32:
+                            self._json(400, {"error": "面板名称须为 1–32 个字符"})
+                            return
+                        raw["panel_name"] = name
+                        changed = True
+                    if "subconvert_backend" in body:
+                        backend = body.get("subconvert_backend")
+                        backend = backend.strip() if isinstance(backend, str) else ""
+                        if backend and (len(backend) > 256 or not _valid_http_url(backend)):
+                            self._json(400, {"error": "转换后端须为 http(s) 地址"})
+                            return
+                        raw["subconvert_backend"] = backend.rstrip("/") if backend else ""
+                        changed = True
+                    if "subconvert_template" in body:
+                        template = body.get("subconvert_template")
+                        template = template.strip() if isinstance(template, str) else ""
+                        if template and template != "custom" and template not in SUBCONVERT_TEMPLATES:
+                            self._json(400, {"error": "未知的配置文件模板"})
+                            return
+                        raw["subconvert_template"] = template
+                        changed = True
+                    if "subconvert_custom_url" in body:
+                        custom_url = body.get("subconvert_custom_url")
+                        custom_url = custom_url.strip() if isinstance(custom_url, str) else ""
+                        if custom_url and (len(custom_url) > 512 or not _valid_http_url(custom_url)):
+                            self._json(400, {"error": "自定义配置文件链接须为 http(s) 地址"})
+                            return
+                        raw["subconvert_custom_url"] = custom_url
+                        changed = True
+                    if not changed:
+                        self._json(400, {"error": "没有可保存的字段"})
+                        return
+                    save_json(CONFIG_PATH, raw)
+                    self._json(200, {"ok": True, **load_config()})
                 except Exception as e:
                     self._json(500, {"ok": False, "error": str(e)})
             return
