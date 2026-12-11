@@ -662,12 +662,10 @@
 
 <div class="confirm-modal" id="version-modal">
   <div class="confirm-modal-card" id="version-modal-card" style="width:440px;">
-    <div class="confirm-modal-title" id="version-modal-title">V1.2.2 更新日志</div>
+    <div class="confirm-modal-title" id="version-modal-title">V1.2.3 更新日志</div>
     <ul class="version-list">
-      <li>App 登录修复：之前发布版 APK 缺少联网权限（INTERNET），系统会拦截全部网络请求、报 Operation not permitted，App 从来没成功联网过；现在已补上，登录恢复正常</li>
-      <li>App 用户管理页闪退修复：用户列表接口返回的是整数 0/1，App 按布尔值强转直接崩溃；现在解析时整数和布尔都认</li>
-      <li>App 版本号与项目同步：App 自身版本改用项目版本号（1.2.2），以后项目升版 App 跟着升版</li>
-      <li>App 仪表盘微调：更新时间移到“鼠鼠面板”标题后面（小字），卡片标题不再换行；“今日合计”改成通栏显示</li>
+      <li>订阅转换设置：管理页新增「订阅转换设置」，可填转换后端地址并选配置文件模板（ACL4SSR 默认版 / 多国分组 / 精简版 / 全分组等 17 个模板，或自定义链接）；填好后复制出来的订阅链接就是转换后的链接，App 里显示的也跟着变；后端留空就是现状，不转换</li>
+      <li>转换链接固定为 Clash 格式；转换后 Clash 里剩余流量的显示可能丢失，须实测</li>
     </ul>
     <div style="margin-bottom:18px;"><a class="version-link" href="https://github.com/drinksomewarmwater/Mouse-Panel" target="_blank" rel="noopener">GitHub 项目：drinksomewarmwater/Mouse-Panel ↗</a></div>
     <div style="margin-bottom:18px;"><a class="version-link" data-apk-link href="https://github.com/drinksomewarmwater/Mouse-Panel/releases/latest" target="_blank" rel="noopener">下载 Android App（APK）↗</a></div>
@@ -727,6 +725,23 @@
   </div>
 </div>
 
+<!-- 二级弹窗：订阅转换设置 -->
+<div class="confirm-modal" id="subconvert-modal">
+  <div class="confirm-modal-card" id="subconvert-modal-card">
+    <div class="confirm-modal-title">订阅转换设置</div>
+    <div id="subconvert-fields">
+      <div class="confirm-modal-field"><label>转换后端（留空 = 不转换）</label><input id="sc-backend" type="text" placeholder="比如 https://sub.example.com" autocomplete="off"></div>
+      <div class="confirm-modal-field"><label>配置文件模板</label><button type="button" class="log-range-btn" id="sc-template-btn"><span id="sc-template-label">不指定（用后端默认规则）</span><span class="log-range-caret">▾</span></button></div>
+      <div class="confirm-modal-field" id="sc-custom-wrap" style="display:none;"><label>自定义配置文件链接</label><input id="sc-custom-url" type="text" placeholder="https://…/*.ini" autocomplete="off"></div>
+      <div class="hint">只改复制出来的订阅链接：后端地址 + 原订阅地址 + 配置文件拼成转换链接，Clash 导入后按模板分组；后端留空就是现状。转换后端须能直接访问面板地址；转换后 Clash 里剩余流量的显示可能丢失，须实测。注意：转换链接固定为 Clash 格式，其他客户端导入同一链接会拿到 Clash 配置。</div>
+    </div>
+    <div class="confirm-modal-btns">
+      <button class="ghost" id="subconvert-cancel-btn">取消</button>
+      <button id="subconvert-ok-btn" onclick="saveSubconvert(this)">保存</button>
+    </div>
+  </div>
+</div>
+
 <!-- 二级弹窗：运行日志（与原来服务器设置里的运行日志同一套控件与接口） -->
 <div class="confirm-modal" id="logs-modal">
   <div class="confirm-modal-card" id="logs-modal-card">
@@ -774,6 +789,14 @@
   </div>
 </div>
 
+<!-- 订阅转换：配置文件模板选择（复用日志时间范围的下拉样式，不用原生 select） -->
+<div class="confirm-modal" id="sc-template-modal">
+  <div class="confirm-modal-card" id="sc-template-modal-card" style="width:440px;">
+    <div class="confirm-modal-title">配置文件模板</div>
+    <div id="sc-template-opts" style="max-height:55vh; overflow-y:auto;"></div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <audio id="bgm" preload="auto"></audio>
@@ -782,7 +805,7 @@
 <script>
 var LINKS = null;
 var LINKS1 = null;
-var PANEL_VERSION = "V1.2.2"; // 面板版本号：页脚与更新日志弹窗共用。一天只用一个版本号：同一天的多次更新都用当天第一次更新的号（补丁号由助手延续；中间数 V1.2.1 与大版本 V2.0.0 由用户另外说明）
+var PANEL_VERSION = "V1.2.3"; // 面板版本号：页脚与更新日志弹窗共用。一天只用一个版本号：同一天的多次更新都用当天第一次更新的号（补丁号由助手延续；中间数 V1.2.1 与大版本 V2.0.0 由用户另外说明）
 
 /* ---- background music: playlist with fade in / fade out ----
    Volume moves toward its target in small steps (0.05 per 100ms tick),
@@ -1994,6 +2017,7 @@ function renderServersMenu() {
   });
   items.push({ label: '添加服务器', fn: function (b) { srvMenuAddServer(b); } });
   items.push({ label: '流量预警设置', fn: function (b) { showAlertsModal(b); } });
+  items.push({ label: '订阅转换设置', fn: function (b) { showSubconvertModal(b); } });
   items.push({ label: '运行日志', fn: function (b) { showLogsModal(b); } });
   items.forEach(function (it) {
     var b = document.createElement('button');
@@ -2182,6 +2206,98 @@ function hideLogsModal() {
 }
 logsModal.addEventListener('click', function (e) { if (e.target === logsModal) hideLogsModal(); });
 document.getElementById('logs-cancel-btn').addEventListener('click', hideLogsModal);
+
+/* ---- 订阅转换设置（GET/POST /api/config 的 subconvert_* 字段） ----
+   模板选择复用日志时间范围的下拉弹窗样式（不用原生 select）。 ---- */
+var subconvertModal = document.getElementById('subconvert-modal');
+var subconvertModalCard = document.getElementById('subconvert-modal-card');
+var subconvertSrcBtn = null;
+var scTemplateModal = document.getElementById('sc-template-modal');
+var scTemplateCard = document.getElementById('sc-template-modal-card');
+var scTemplateSrcBtn = null;
+var scTemplateVal = '';
+var scTemplates = [];
+function scTemplateLabel(v) {
+  if (v === 'custom') return '自定义';
+  if (!v) return '不指定（用后端默认规则）';
+  var t = null;
+  scTemplates.forEach(function (x) { if (x.key === v) t = x; });
+  return t ? (t.label + ' ' + t.key) : '不指定（用后端默认规则）';
+}
+function scTemplateApply() {
+  document.getElementById('sc-template-label').textContent = scTemplateLabel(scTemplateVal);
+  document.getElementById('sc-custom-wrap').style.display = scTemplateVal === 'custom' ? '' : 'none';
+  var opts = document.querySelectorAll('#sc-template-opts .log-range-opt');
+  opts.forEach(function (o) { o.classList.toggle('sel', o.dataset.value === scTemplateVal); });
+}
+function showSubconvertModal(btn) {
+  subconvertSrcBtn = btn;
+  fetch('/api/config', { cache: 'no-store' })
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      scTemplates = d.subconvert_templates || [];
+      document.getElementById('sc-backend').value = d.subconvert_backend || '';
+      scTemplateVal = d.subconvert_template || '';
+      document.getElementById('sc-custom-url').value = d.subconvert_custom_url || '';
+      var box = document.getElementById('sc-template-opts');
+      box.innerHTML = '';
+      var all = [{ key: '', label: '不指定（用后端默认规则）' }].concat(scTemplates).concat([{ key: 'custom', label: '自定义' }]);
+      all.forEach(function (t) {
+        var o = document.createElement('button');
+        o.type = 'button';
+        o.className = 'log-range-opt';
+        o.dataset.value = t.key;
+        var s1 = document.createElement('span');
+        s1.textContent = t.key ? (t.label + ' ' + t.key) : t.label;
+        var s2 = document.createElement('span');
+        s2.className = 'log-range-check';
+        s2.textContent = '✓';
+        o.appendChild(s1);
+        o.appendChild(s2);
+        o.addEventListener('click', function () {
+          scTemplateVal = o.dataset.value;
+          scTemplateApply();
+          hideScTemplateModal();
+        });
+        box.appendChild(o);
+      });
+      scTemplateApply();
+      modalShow(subconvertModal, subconvertModalCard, btn);
+    })
+    .catch(function () { showToast('加载订阅转换设置失败。', true); });
+}
+function hideSubconvertModal() {
+  modalHide(subconvertModal, subconvertModalCard, subconvertSrcBtn);
+  subconvertSrcBtn = null;
+}
+subconvertModal.addEventListener('click', function (e) { if (e.target === subconvertModal) hideSubconvertModal(); });
+document.getElementById('subconvert-cancel-btn').addEventListener('click', hideSubconvertModal);
+function showScTemplateModal(btn) {
+  scTemplateSrcBtn = btn;
+  modalShow(scTemplateModal, scTemplateCard, btn);
+}
+function hideScTemplateModal() {
+  modalHide(scTemplateModal, scTemplateCard, scTemplateSrcBtn);
+  scTemplateSrcBtn = null;
+}
+document.getElementById('sc-template-btn').addEventListener('click', function () { showScTemplateModal(this); });
+scTemplateModal.addEventListener('click', function (e) { if (e.target === scTemplateModal) hideScTemplateModal(); });
+function saveSubconvert(btn) {
+  var backend = document.getElementById('sc-backend').value.trim();
+  var customUrl = document.getElementById('sc-custom-url').value.trim();
+  if (backend && !/^https?:\/\/.+/.test(backend)) { showToast('转换后端须为 http(s) 地址。', true); return; }
+  if (scTemplateVal === 'custom' && customUrl && !/^https?:\/\/.+/.test(customUrl)) { showToast('自定义配置文件链接须为 http(s) 地址。', true); return; }
+  btn.disabled = true;
+  fetch('/api/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subconvert_backend: backend, subconvert_template: scTemplateVal, subconvert_custom_url: customUrl }) })
+    .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+    .then(function (res) {
+      btn.disabled = false;
+      if (!res.ok) throw new Error((res.d && res.d.error) || '保存失败');
+      hideSubconvertModal();
+      showToast('订阅转换设置已保存。');
+    })
+    .catch(function (e) { btn.disabled = false; showToast('保存失败：' + e.message, true); });
+}
 
 /* ---- monthly traffic alerts (GET/POST /api/alerts) ---- */
 function loadAlerts() {
