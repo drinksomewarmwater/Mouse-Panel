@@ -660,6 +660,7 @@ $PANEL_DOMAIN:$PANEL_PORT {
 		root * $PANEL_DIR
 		reverse_proxy /api/* 127.0.0.1:18080
 		reverse_proxy /sub/* 127.0.0.1:18080
+		reverse_proxy /s/* 127.0.0.1:18080
 		file_server
 	}
 }
