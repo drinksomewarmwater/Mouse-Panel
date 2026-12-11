@@ -26,6 +26,7 @@
 - **凭证轮换**：点「轮换凭证」，旧链接立刻失效，只生成新链接。节点卡片上的轮换只换管理员自己的凭证；每个普通用户在「修改权限 → 轮换凭证」里单独轮换，只换该用户的 HY2 密码与 VLESS UUID，登录密码不变。轮换 VLESS 只换管理员自己的 UUID，不动普通用户的 VLESS。
 - **多用户**：HY2 与 VLESS 都是多用户：每个普通用户在每台服务器上都有自己的 HY2 账号与一条 VLESS（专属 UUID 与端口，两台服务器同一个）。用户页面顶部可以切换服务器，看各台的流量与链接；管理员给每个用户按台分别设每月上限，某台超限只停那台的节点。用量按服务器统计（D1 合计、D2 合计），Hysteria 2 与 VLESS 合并计算。
 - **流量预警**：每月流量达到提醒阈值时发 Telegram 提醒，达到自动停用阈值时停用本机节点（远程服务器只提醒、需手动停）。阈值与 Bot 配置在服务器 ⚙️ 设置里改；每月只提醒 / 停用一次，下月自动重置，恢复需手动启动节点。
+- **订阅转换与短链（V1.2.3 新增）**：可选地把订阅链接交给一个 subconverter 兼容的转换后端（比如 [Sublink Worker](https://github.com/7Sageer/sublink-worker)，上游开源项目，需自行部署）生成带分组与规则的配置；不填后端就是面板原生订阅（本身已按客户端 User-Agent 适配格式）。还可以打勾「是否使用短链」，复制出来的链接换成面板域名下的短链（打开跳转到完整订阅链接），完整链接不再显示。
 - **多用户**：管理员添加用户（可设每月流量上限，留空 = 不限），系统生成一个一次性口令发给对方；对方首次登录时自己设置密码，之后只能看到自己的两台 HY2 专属链接和自己的流量。超上限自动停用，下月 1 号自动恢复。普通用户登录后可以在顶栏点「修改密码」自己改密码（同时也是 HY2 新密码）；管理员可以在给用户改密码的弹窗里关掉这个权限，关掉后用户点开弹窗会看到「功能被管理员禁用」。
 - **到期时间**：给用户设到期日期（到期后两台同时停用，不自动恢复）。
 - **端口跳跃**：HY2 可以改成监听一个 UDP 区间（如 `20000-40000`），客户端在区间内跳着连；默认关闭，开之前要先在云厂商防火墙放行该区间的 UDP。
@@ -177,6 +178,14 @@ MP_NODE_DOMAIN=node.example.com MP_PANEL_DOMAIN=panel.example.com \
 点服务器标签旁边的 ⚙️，弹出服务器设置窗口：可以改面板名称、改每台 VPS 的名字与每月流量额度、删除远程服务器、添加新 VPS。添加时填名字、主机 / IP、SSH 端口与每月额度（可空），面板会先测 SSH 连通性，不通也会保存但带警告；之后要在目标服务器上安装 agent（见下节）并授权面板的 SSH 公钥。
 
 ![服务器设置](docs/screenshots/servers.png)
+
+### 订阅转换与短链
+
+面板原生订阅链接本身已按客户端 User-Agent 适配格式（Clash 给 YAML、sing-box 给 JSON、Surge 给纯文本）。如果你想让订阅带上分组与规则（比如按国家分组、自动测速、广告拦截），可以再接一个 subconverter 兼容的转换后端：在服务器 ⚙️ 设置的「订阅转换设置」里填后端地址，再选配置文件模板（ACL4SSR 的 17 个模板，或自定义链接）。填好后，复制出来的订阅链接就是转换后的链接（后端 + 原订阅地址 + 配置文件），App 里显示的也跟着变；后端留空就是现状，不转换。
+
+后端可以自己部署一个，比如 [Sublink Worker](https://github.com/7Sageer/sublink-worker)（7Sageer 的开源项目，MIT；这是上游项目，不是本项目的一部分，面板只是对接它的转换接口）。也可以用其它 subconverter 兼容后端。配置文件模板对支持外部配置模板的后端生效；分组、规则与输出格式以实际后端为准。
+
+同一处还有「是否使用短链」打勾选项：勾选后，复制出来的订阅链接换成面板域名下的短链（`/s/短码`，打开会 302 跳转到完整订阅链接），完整链接不再显示；不勾选则正常输出完整链接。短码按用户生成（8 位随机码），管理员在用户管理里可以重新生成。短链的跳转目标按当前设置现算，转换设置改了短链自动跟着变。
 
 ### 流量预警
 
@@ -339,6 +348,7 @@ Mouse-Panel/
 | [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) | Kazuhiko Arase | 面板内二维码生成（`panel/qrcode.min.js`） | MIT |
 | [V2Ray 统计 API（v2ray_api）](https://github.com/v2fly/v2ray-core) | v2fly / v2ray-core | VLESS 按用户统计用的 gRPC 统计接口与 protobuf 定义（`api/v2pb/` 为据此生成的桩代码） | MIT |
 | [edgetunnel](https://github.com/cmliu/edgetunnel) | cmliu | 订阅链接按客户端 User-Agent 适配格式的做法（Clash YAML / sing-box JSON / 纯文本链接）；面板据此自己生成各格式，不依赖 subconverter 后端 | MIT |
+| [Sublink Worker](https://github.com/7Sageer/sublink-worker) | 7Sageer | 可选的订阅转换后端（面板的订阅转换功能可对接它或其它 subconverter 兼容后端；上游开源项目，并非本项目的一部分，需自行部署） | MIT |
 
 Python 依赖：bcrypt（pyca，面板登录密码哈希，Apache-2.0）、grpcio（Apache-2.0）与 protobuf（BSD-3-Clause），用于 VLESS 统计的 gRPC 调用。
 
