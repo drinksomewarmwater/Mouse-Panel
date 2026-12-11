@@ -412,11 +412,13 @@ class PanelApi {
     required String backend,
     required String template,
     required String customUrl,
+    required bool useShortLink,
   }) async {
     await _postJson('/api/config', {
       'subconvert_backend': backend,
       'subconvert_template': template,
       'subconvert_custom_url': customUrl,
+      'subconvert_use_short_link': useShortLink,
     });
   }
 
