@@ -39,7 +39,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         setState(() {
           _panelName = c.panelName;
           _subconvertSummary = _subconvertSummaryText(
-              c.subconvertBackend, c.subconvertTemplate, c);
+              c.subconvertBackend, c.subconvertTemplate, c, c.subconvertUseShortLink);
         });
       }
     }).catchError((_) {});
@@ -220,8 +220,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   String _subconvertSummaryText(
-      String backend, String template, PanelConfig cfg) {
-    if (backend.isEmpty) return '未设置（保持现状）';
+      String backend, String template, PanelConfig cfg, bool useShortLink) {
+    if (backend.isEmpty) {
+      return useShortLink ? '短链（面板原生订阅）' : '未设置（保持现状）';
+    }
     var label = '不指定（用后端默认规则）';
     if (template == 'custom') {
       label = '自定义';
@@ -230,7 +232,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           cfg.subconvertTemplates.where((t) => t.key == template).toList();
       if (found.isNotEmpty) label = '${found.first.label} ${found.first.key}';
     }
-    return '$backend · $label';
+    return '$backend · $label${useShortLink ? ' · 短链' : ''}';
   }
 
   Future<void> _editSubconvert() async {
@@ -245,6 +247,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final backend = TextEditingController(text: cfg.subconvertBackend);
     final customUrl = TextEditingController(text: cfg.subconvertCustomUrl);
     var template = cfg.subconvertTemplate;
+    var useShortLink = cfg.subconvertUseShortLink;
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
@@ -303,9 +306,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                   ),
                 ],
+                CheckboxListTile(
+                  title: const Text('是否使用短链'),
+                  subtitle: const Text('勾选后订阅链接换成短链，完整链接不再显示'),
+                  value: useShortLink,
+                  onChanged: (v) {
+                    setDlg(() {
+                      useShortLink = v ?? false;
+                    });
+                  },
+                  contentPadding: EdgeInsets.zero,
+                  controlAffinity: ListTileControlAffinity.leading,
+                ),
                 const SizedBox(height: 12),
                 const Text(
-                  '只改复制出来的订阅链接：后端地址 + 原订阅地址 + 配置文件拼成转换链接，Clash 导入后按模板分组；后端留空就是现状。转换后端须能直接访问面板地址；转换后 Clash 里剩余流量的显示可能丢失，须实测。注意：转换链接固定为 Clash 格式，其他客户端导入同一链接会拿到 Clash 配置。',
+                  '只改复制出来的订阅链接：后端地址 + 原订阅地址 + 配置文件拼成转换链接，Clash 导入后按模板分组；后端留空就是现状。转换后端须能直接访问面板地址；转换后 Clash 里剩余流量的显示可能丢失，须实测。注意：转换链接固定为 Clash 格式，其他客户端导入同一链接会拿到 Clash 配置。勾选「是否使用短链」后，复制出来的订阅链接换成短链（面板域名 /s/短码，打开会跳转到完整订阅链接），完整链接不再显示；不勾选则正常输出完整链接。',
                   style: TextStyle(
                     fontSize: 12,
                     color: PanelColors.secondary,
@@ -343,11 +358,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
     setState(() => _busy = true);
     try {
-      await widget.api
-          .setSubconvert(backend: b, template: template, customUrl: c);
+      await widget.api.setSubconvert(
+          backend: b, template: template, customUrl: c, useShortLink: useShortLink);
       if (mounted) {
-        setState(() =>
-            _subconvertSummary = _subconvertSummaryText(b, template, cfg));
+        setState(() => _subconvertSummary =
+            _subconvertSummaryText(b, template, cfg, useShortLink));
       }
       await _snack('订阅转换设置已保存');
     } on PanelException catch (e) {
