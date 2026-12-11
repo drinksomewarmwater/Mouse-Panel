@@ -28,13 +28,20 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   String _panelName = '';
+  String _subconvertSummary = '';
   bool _busy = false;
 
   @override
   void initState() {
     super.initState();
     widget.api.config().then((c) {
-      if (mounted) setState(() => _panelName = c.panelName);
+      if (mounted) {
+        setState(() {
+          _panelName = c.panelName;
+          _subconvertSummary = _subconvertSummaryText(
+              c.subconvertBackend, c.subconvertTemplate, c);
+        });
+      }
     }).catchError((_) {});
   }
 
@@ -212,6 +219,143 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
+  String _subconvertSummaryText(
+      String backend, String template, PanelConfig cfg) {
+    if (backend.isEmpty) return '未设置（保持现状）';
+    var label = '不指定（用后端默认规则）';
+    if (template == 'custom') {
+      label = '自定义';
+    } else if (template.isNotEmpty) {
+      final found =
+          cfg.subconvertTemplates.where((t) => t.key == template).toList();
+      if (found.isNotEmpty) label = '${found.first.label} ${found.first.key}';
+    }
+    return '$backend · $label';
+  }
+
+  Future<void> _editSubconvert() async {
+    PanelConfig cfg;
+    try {
+      cfg = await widget.api.config();
+    } on PanelException catch (e) {
+      await _snack(e.message);
+      return;
+    }
+    final backend = TextEditingController(text: cfg.subconvertBackend);
+    final customUrl = TextEditingController(text: cfg.subconvertCustomUrl);
+    var template = cfg.subconvertTemplate;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlg) => AlertDialog(
+          title: const Text('订阅转换设置'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                TextField(
+                  controller: backend,
+                  decoration: const InputDecoration(
+                    labelText: '转换后端（留空 = 不转换）',
+                    hintText: '比如 https://sub.example.com',
+                  ),
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  value: template,
+                  decoration:
+                      const InputDecoration(labelText: '配置文件模板'),
+                  isExpanded: true,
+                  items: [
+                    const DropdownMenuItem(
+                      value: '',
+                      child: Text('不指定（用后端默认规则）'),
+                    ),
+                    ...cfg.subconvertTemplates.map(
+                      (t) => DropdownMenuItem(
+                        value: t.key,
+                        child: Text(
+                          '${t.label} ${t.key}',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ),
+                    const DropdownMenuItem(
+                      value: 'custom',
+                      child: Text('自定义'),
+                    ),
+                  ],
+                  onChanged: (v) {
+                    setDlg(() {
+                      template = v ?? '';
+                    });
+                  },
+                ),
+                if (template == 'custom') ...[
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: customUrl,
+                    decoration: const InputDecoration(
+                      labelText: '自定义配置文件链接',
+                      hintText: 'https://…/*.ini',
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 12),
+                const Text(
+                  '只改复制出来的订阅链接：后端地址 + 原订阅地址 + 配置文件拼成转换链接，Clash 导入后按模板分组；后端留空就是现状。转换后端须能直接访问面板地址；转换后 Clash 里剩余流量的显示可能丢失，须实测。注意：转换链接固定为 Clash 格式，其他客户端导入同一链接会拿到 Clash 配置。',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: PanelColors.secondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('取消'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: const Text('保存'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (ok != true) return;
+    final b = backend.text.trim();
+    final c = customUrl.text.trim();
+    if (b.isNotEmpty &&
+        !(b.startsWith('http://') || b.startsWith('https://'))) {
+      await _snack('转换后端须为 http(s) 地址');
+      return;
+    }
+    if (template == 'custom' &&
+        c.isNotEmpty &&
+        !(c.startsWith('http://') || c.startsWith('https://'))) {
+      await _snack('自定义配置文件链接须为 http(s) 地址');
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      await widget.api
+          .setSubconvert(backend: b, template: template, customUrl: c);
+      if (mounted) {
+        setState(() =>
+            _subconvertSummary = _subconvertSummaryText(b, template, cfg));
+      }
+      await _snack('订阅转换设置已保存');
+    } on PanelException catch (e) {
+      await _snack(e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _logout() async {
     final ok = await showDialog<bool>(
       context: context,
@@ -309,6 +453,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 onTap: _busy ? null : _changeAdminPassword,
               ),
             ),
+          if (me.isAdmin)
+            PanelCard(
+              child: PanelActionButton(
+                icon: Icons.swap_horiz,
+                label: '订阅转换设置',
+                subtitle:
+                    _subconvertSummary.isEmpty ? null : _subconvertSummary,
+                onTap: _busy ? null : _editSubconvert,
+              ),
+            ),
           const PanelCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -323,7 +477,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 SizedBox(height: 4),
                 Text(
-                  '鼠鼠面板 App V1.2.2\n'
+                  '鼠鼠面板 App V1.2.3\n'
                   '配合鼠鼠面板使用，登录任意部署了鼠鼠面板的服务器。',
                   style: TextStyle(
                     fontSize: 13,
