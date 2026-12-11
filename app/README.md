@@ -1,10 +1,10 @@
-# Mouse Panel App（鼠鼠面板 App）V1.1
+# Mouse Panel App（鼠鼠面板 App）V1.2.3
 
 Flutter 原生 App（iOS / Android），配合 [Mouse Panel](../README.md) 使用。
 一个 App 可以登录任意部署了鼠鼠面板的服务器：登录页输入面板地址、用户名和密码即可管理。
 
-> 版本说明：App 自身版本号是 **1.1**（不常更新）；它随 Mouse Panel 项目 **V1.2.1** 一起发布，
-> Release 资产文件名里的 `v1.2.1` 是项目版本号。
+> 版本说明：App 自身版本号是 **1.2.3**（不常更新）；它随 Mouse Panel 项目 **V1.2.3** 一起发布，
+> Release 资产文件名里的 `v1.2.3` 是项目版本号。
 
 ## 功能
 
@@ -20,7 +20,7 @@ Flutter 原生 App（iOS / Android），配合 [Mouse Panel](../README.md) 使�
 
 ## 连接要求
 
-- 面板须是正常部署的 Mouse Panel（V1.2.1 或更新）。
+- 面板须是正常部署的 Mouse Panel（V1.2.3 或更新）。
 - 手机要能直接访问面板地址（面板本身就是 HTTPS，Caddy 自动签证书）。
 - 不需要额外配置：App 直接调面板现成的 REST API（见 `API.md`）。
 
@@ -83,9 +83,9 @@ flutter build ipa --release   # 仅 macOS + Xcode
 
 | 文件 | 说明 |
 | ---- | ---- |
-| `mouse-panel-v1.2.1.apk` | Android 安装包（release，已签名） |
-| `mouse-panel-v1.2.1-debug.apk` | Android 调试包（未签名，仅供测试） |
-| `mouse-panel-v1.2.1.aab` | Android App Bundle（供 Play 商店上架） |
+| `mouse-panel-v1.2.3.apk` | Android 安装包（release，已签名） |
+| `mouse-panel-v1.2.3-debug.apk` | Android 调试包（未签名，仅供测试） |
+| `mouse-panel-v1.2.3.aab` | Android App Bundle（供 Play 商店上架） |
 | `SHA256SUMS` | 上面各文件的 SHA256 校验值 |
 
 只发 Android 包；iOS 不提供安装包（同一份代码能在 macOS 上编 IPA，
