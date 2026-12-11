@@ -241,6 +241,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       await _snack(e.message);
       return;
     }
+    if (!mounted) return;
     final backend = TextEditingController(text: cfg.subconvertBackend);
     final customUrl = TextEditingController(text: cfg.subconvertCustomUrl);
     var template = cfg.subconvertTemplate;
