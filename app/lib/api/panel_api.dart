@@ -405,6 +405,21 @@ class PanelApi {
     await _postJson('/api/config', {'panel_name': name});
   }
 
+  /// POST /api/config — subscription conversion settings (admin only).
+  /// Only the subconvert_* fields are sent; the server merges them so
+  /// other settings (e.g. panel name) are not wiped.
+  Future<void> setSubconvert({
+    required String backend,
+    required String template,
+    required String customUrl,
+  }) async {
+    await _postJson('/api/config', {
+      'subconvert_backend': backend,
+      'subconvert_template': template,
+      'subconvert_custom_url': customUrl,
+    });
+  }
+
   /// POST /api/alerts — Telegram thresholds + chat settings.
   Future<void> setAlerts({
     required double alertThresholdPct,
