@@ -202,7 +202,16 @@ MP_NODE_DOMAIN=node.example.com MP_PANEL_DOMAIN=panel.example.com \
 
 ### 版本号
 
-页面最底部显示当前版本号（比如 V1.1.5），管理员和普通用户都能看到。点版本号会弹出本版的更新日志，里面有 GitHub 项目链接。版本号只存在一处常量里，更新时改一处即可；更新日志按版本号分节（CHANGELOG.md 与 README 的更新日志节同步）。
+页面最底部显示当前版本号（比如 V1.1.5），管理员和普通用户都能看到。点版本号会弹出本版的更新日志，里面有 GitHub 项目链接。更新日志按版本号分节（CHANGELOG.md 与 README 的更新日志节同步）。
+
+**升版时必改清单（版本号并不只在一处，漏一处用户端就会显示旧版）：**
+- `panel/index.html`：`PANEL_VERSION`，以及 `#version-modal` 里写死的 `<ul class="version-list">` 内容（标题是 JS 按 PANEL_VERSION 动态填的，列表内容不是，须手改）。
+- `CHANGELOG.md` 与 README 更新日志（内容相同）、README 标题后的版本号。
+- `app/pubspec.yaml`：`version: X.Y.Z+N`（X.Y.Z 跟项目版本，构建号 N 每次构建 +1）。
+- `app/lib/screens/settings_screen.dart`：设置页“关于”里的硬编码 `鼠鼠面板 App VX.Y.Z`（2026-12-11 教训：只改 pubspec.yaml 不改这里，App 里仍显示 V1.2.2）。
+- `app/README.md`：标题、版本说明、下载表格里的文件名、连接要求里的最低面板版本。
+- `.github/workflows/build-release.yml`：触发 tag 与产物文件名里的版本号。
+- 同一天多次更新共用当天第一个版本号，只重建不改号；补丁号自续，大版本/中间数由用户定。
 
 ## 添加远程服务器（多机）
 
