@@ -56,13 +56,50 @@ class Me {
       );
 }
 
+/// One subscription-conversion template from GET /api/config.
+class SubconvertTemplate {
+  final String key;
+  final String label;
+  final String url;
+  const SubconvertTemplate({
+    required this.key,
+    required this.label,
+    required this.url,
+  });
+
+  factory SubconvertTemplate.fromJson(Map<String, dynamic> j) =>
+      SubconvertTemplate(
+        key: (j['key'] ?? '') as String,
+        label: (j['label'] ?? '') as String,
+        url: (j['url'] ?? '') as String,
+      );
+}
+
 /// Panel config from GET /api/config (public).
 class PanelConfig {
   final String panelName;
-  const PanelConfig({required this.panelName});
+  final String subconvertBackend;
+  final String subconvertTemplate;
+  final String subconvertCustomUrl;
+  final List<SubconvertTemplate> subconvertTemplates;
+  const PanelConfig({
+    required this.panelName,
+    this.subconvertBackend = '',
+    this.subconvertTemplate = '',
+    this.subconvertCustomUrl = '',
+    this.subconvertTemplates = const [],
+  });
 
-  factory PanelConfig.fromJson(Map<String, dynamic> j) =>
-      PanelConfig(panelName: (j['panel_name'] ?? '鼠鼠面板') as String);
+  factory PanelConfig.fromJson(Map<String, dynamic> j) => PanelConfig(
+        panelName: (j['panel_name'] ?? '鼠鼠面板') as String,
+        subconvertBackend: (j['subconvert_backend'] ?? '') as String,
+        subconvertTemplate: (j['subconvert_template'] ?? '') as String,
+        subconvertCustomUrl: (j['subconvert_custom_url'] ?? '') as String,
+        subconvertTemplates: ((j['subconvert_templates'] as List?) ?? [])
+            .map((e) => SubconvertTemplate.fromJson(
+                e as Map<String, dynamic>))
+            .toList(),
+      );
 }
 
 /// One server entry from GET /api/servers.
