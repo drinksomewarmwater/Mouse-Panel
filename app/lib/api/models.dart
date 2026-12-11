@@ -81,12 +81,14 @@ class PanelConfig {
   final String subconvertBackend;
   final String subconvertTemplate;
   final String subconvertCustomUrl;
+  final bool subconvertUseShortLink;
   final List<SubconvertTemplate> subconvertTemplates;
   const PanelConfig({
     required this.panelName,
     this.subconvertBackend = '',
     this.subconvertTemplate = '',
     this.subconvertCustomUrl = '',
+    this.subconvertUseShortLink = false,
     this.subconvertTemplates = const [],
   });
 
@@ -95,6 +97,8 @@ class PanelConfig {
         subconvertBackend: (j['subconvert_backend'] ?? '') as String,
         subconvertTemplate: (j['subconvert_template'] ?? '') as String,
         subconvertCustomUrl: (j['subconvert_custom_url'] ?? '') as String,
+        subconvertUseShortLink:
+            parseApiBool(j['subconvert_use_short_link']) ?? false,
         subconvertTemplates: ((j['subconvert_templates'] as List?) ?? [])
             .map((e) => SubconvertTemplate.fromJson(
                 e as Map<String, dynamic>))
