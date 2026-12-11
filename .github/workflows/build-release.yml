@@ -1,7 +1,7 @@
 # Build the Mouse Panel App (Flutter) and publish the Android assets to the
 # GitHub Release for the pushed tag.
 #
-# Triggers: pushing a version tag (v1.2.3) or manual dispatch.
+# Triggers: pushing a version tag (v1.2.2) or manual dispatch.
 # Signing: the release APK/AAB are signed with the upload keystore, which is
 # stored as GitHub Actions secrets (never in the repo):
 #   ANDROID_KEYSTORE_BASE64    base64 of the .keystore file
@@ -12,16 +12,16 @@
 # writes android/key.properties at build time; both stay out of the repo.
 #
 # Assets uploaded to the Release (filenames follow the PROJECT version):
-#   mouse-panel-v1.2.3.apk        signed release APK
-#   mouse-panel-v1.2.3-debug.apk  debug APK (unsigned, testing only)
-#   mouse-panel-v1.2.3.aab        signed App Bundle (Play Store)
+#   mouse-panel-v1.2.2.apk        signed release APK
+#   mouse-panel-v1.2.2-debug.apk  debug APK (unsigned, testing only)
+#   mouse-panel-v1.2.2.aab        signed App Bundle (Play Store)
 #   SHA256SUMS                    SHA256 checksums of the three files above
 name: Build App Release
 
 on:
   push:
     tags:
-      - "v1.2.3"
+      - "v1.2.2"
   workflow_dispatch:
 
 permissions:
@@ -84,20 +84,20 @@ jobs:
       - name: Collect release assets
         run: |
           mkdir -p release
-          cp app/build/app/outputs/flutter-apk/app-debug.apk release/mouse-panel-v1.2.3-debug.apk
-          cp app/build/app/outputs/flutter-apk/app-release.apk release/mouse-panel-v1.2.3.apk
-          cp app/build/app/outputs/bundle/release/app-release.aab release/mouse-panel-v1.2.3.aab
+          cp app/build/app/outputs/flutter-apk/app-debug.apk release/mouse-panel-v1.2.2-debug.apk
+          cp app/build/app/outputs/flutter-apk/app-release.apk release/mouse-panel-v1.2.2.apk
+          cp app/build/app/outputs/bundle/release/app-release.aab release/mouse-panel-v1.2.2.aab
           cd release
-          sha256sum mouse-panel-v1.2.3.apk mouse-panel-v1.2.3-debug.apk mouse-panel-v1.2.3.aab > SHA256SUMS
+          sha256sum mouse-panel-v1.2.2.apk mouse-panel-v1.2.2-debug.apk mouse-panel-v1.2.2.aab > SHA256SUMS
           sha256sum -c SHA256SUMS
           ls -lh
 
       - name: Upload assets to GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.2.3
+          tag_name: v1.2.2
           files: |
-            release/mouse-panel-v1.2.3.apk
-            release/mouse-panel-v1.2.3-debug.apk
-            release/mouse-panel-v1.2.3.aab
+            release/mouse-panel-v1.2.2.apk
+            release/mouse-panel-v1.2.2-debug.apk
+            release/mouse-panel-v1.2.2.aab
             release/SHA256SUMS
