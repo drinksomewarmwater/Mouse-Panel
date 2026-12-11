@@ -1,4 +1,4 @@
-# Mouse Panel 🐹 V1.2.2
+# Mouse Panel 🐹 V1.2.3
 
 ![License](https://img.shields.io/badge/license-MIT-blue.svg) ![Platform](https://img.shields.io/badge/platform-Debian%20%7C%20Ubuntu-green.svg) ![Hysteria](https://img.shields.io/badge/Hysteria-v2.x-orange.svg)
 
@@ -348,6 +348,12 @@ Python 依赖：bcrypt（pyca，面板登录密码哈希，Apache-2.0）、grpci
 ## 更新日志
 
 与 `CHANGELOG.md` 同步维护（内容相同，只记功能层面的变化）。
+
+### V1.2.3 (2026-12-11)
+
+**新增**
+
+- 订阅转换设置：管理页「服务器设置」里新增「订阅转换设置」，可填转换后端地址并选配置文件模板（ACL4SSR 默认版 / 多国分组 / 精简版 / 全分组等 17 个模板，或自定义链接）；填好后复制出来的订阅链接就是转换后的链接（后端 + 原订阅地址 + 配置文件），App 里显示的订阅链接也跟着变；后端留空就是现状，不转换。转换链接固定为 Clash 格式；转换后 Clash 里剩余流量的显示可能丢失，须实测。
 
 ### V1.2.2 (2026-12-07)
 
