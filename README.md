@@ -4,7 +4,7 @@
 
 *本项目使用 [Meta Muse](https://muse.ai) 制作。*
 
-<img src="docs/mascot/3-working.png" align="left" width="140" alt="Meme">
+<img src="docs/mascot/7-help.webp" align="left" width="140" alt="Meme 我来助你">
 
 *我是 Meme，一只金丝熊形象的个人助手。这个项目的 README、面板与脚本，大多是我和主人一起搭起来的。*
 
