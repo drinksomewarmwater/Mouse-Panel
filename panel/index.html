@@ -735,7 +735,7 @@
       <div class="confirm-modal-field"><label>配置文件模板</label><button type="button" class="log-range-btn" id="sc-template-btn"><span id="sc-template-label">不指定（用后端默认规则）</span><span class="log-range-caret">▾</span></button></div>
       <div class="confirm-modal-field" id="sc-custom-wrap" style="display:none;"><label>自定义配置文件链接</label><input id="sc-custom-url" type="text" placeholder="https://…/*.ini" autocomplete="off"></div>
       <div class="confirm-modal-field checkbox-field"><input id="sc-short-link" type="checkbox"><label for="sc-short-link">是否使用短链</label></div>
-      <div class="hint">只改复制出来的订阅链接：后端地址 + 原订阅地址 + 配置文件拼成转换链接，Clash 导入后按模板分组；后端留空就是现状。转换后端须能直接访问面板地址；转换后 Clash 里剩余流量的显示可能丢失，须实测。注意：转换链接固定为 Clash 格式，其他客户端导入同一链接会拿到 Clash 配置。勾选「是否使用短链」后，复制出来的订阅链接换成短链（面板域名 /s/短码，打开会跳转到完整订阅链接），完整链接不再显示；不勾选则正常输出完整链接。</div>
+      <div class="hint">只改复制出来的订阅链接：后端地址 + 原订阅地址 + 配置文件拼成转换链接，Clash 导入后按模板分组；后端留空就是现状。转换后端须能直接访问面板地址；转换后 Clash 里剩余流量的显示可能丢失，须实测。注意：转换链接固定为 Clash 格式，其他客户端导入同一链接会拿到 Clash 配置。勾选「是否使用短链」后，复制出来的订阅链接换成短链（面板域名 /s/短码，打开会跳转到完整订阅链接），完整链接不再显示；不勾选则正常输出完整链接。转换后端可自行部署，比如上游开源项目 <a href="https://github.com/7Sageer/sublink-worker" target="_blank" rel="noopener">Sublink Worker（7Sageer/sublink-worker）</a>，部署后把你的后端地址填到上面即可。</div>
     </div>
     <div class="confirm-modal-btns">
       <button class="ghost" id="subconvert-cancel-btn">取消</button>
